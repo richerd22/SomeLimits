@@ -439,6 +439,7 @@ try {
     'phone cold start keeps precision view taxonomy behind Workshop');
   await mp.locator('#btnPanel').tap();
   await mp.locator('#btnWorkshop').tap();
+  await mp.locator('#btnPanel').tap();
   /* Existing real mobile cap/grip/orbit regressions explicitly exercise
      classic 3D; the new blueprint authoring journey runs afterward. */
   await mp.locator('[data-editor-view="3d"]').tap();
