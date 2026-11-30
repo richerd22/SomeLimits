@@ -9,9 +9,9 @@ This guide is also summarized in the app as the Field Manual. Press H.
 This is the preset path - a complete circuit first, pulled apart second. For the blank-plot path, see "From blank" below.
 
 1. Open the app. You start on the title screen, then in the editor with a preset already loaded. It is already a complete, rideable circuit. You do not have to fix it before it works.
-2. Drag a node. Drag a lime node sideways to move it across the plot, or straight up/down to raise/lower it. After the first clear movement, that drag stays on the chosen axis. No tool switch.
-3. For precise height, drag the orange cap floating above the selected point or use the height slider - same number, different grip. Raise it to make a hill, lower it to make a valley.
-4. Bank that node: drag the blue grip around it - it rides a ring around the point, and the track rolls as you pull it around. Banking runs from -180 to 180 degrees. Bank into turns so the ride does not throw you sideways.
+2. Drag a point in **TOP** to move it across the plot. Switch to **SIDE** and drag it vertically to raise or lower it.
+3. You can also use the height slider. In **Advanced → 3D**, use the orange height cap for the same adjustment.
+4. Bank that node with the banking slider, or drag the blue banking grip in 3D. Banking runs from -180 to 180 degrees. Bank into turns to reduce sideways forces.
 5. Let go. The point stays exactly where you left it. Its neighbours and their banking values do not change behind your back. The spline between points is the smooth part.
 6. Want a lift? Just make a climb of 8 m or more between two nodes - the chain lift grows by itself, drawn as a bright strip on the track. (A checkbox on the node can force a chain onto a shorter climb; it is an override, not the way.) Your first hill cannot stall because you missed a menu.
 7. Press RIDE IT, or press R. You start at the station.
@@ -22,13 +22,13 @@ If that took more than five minutes, try a preset instead and pull it apart: Cla
 
 The other way in, and the one the game is really about. **+ new coaster** clears the plot to bare grid - no track, no station, nothing.
 
-1. Click the ground to place the station. Everything leaves from there. **The orange height cap and blue bank grip appear immediately on this first point**, with a floating number that shows height or live banking while you drag—you don't have to add another node to use those controls.
-2. Keep clicking to lay points out from it. Each click is the next point, and each point lands at ground level - the track runs flat until you raise something, and a drop is just what happens after a hill.
-3. Drag points sideways to shape the plan; drag one up/down to make a hill. The orange cap is still the precise height grip. A climb of 8 m or more grows its own lift chain, drawn as a bright strip on the track.
-4. Click the station (or the glowing ring around it) to close the circuit. Under 4 points it refuses, politely.
+1. Click the TOP drawing to place the station. Or choose **Starter loop** on a blank plot to insert a rideable oval that you can edit. Undo returns to blank.
+2. Keep clicking to add points. **TOP** keeps the last point's height; **SIDE** sets height where you click and keeps the hidden coordinate. **Advanced** reveals FRONT (also sets height), 3D (ground clicks place new draft points at 3 m), snapping, and other precision tools.
+3. Drag points in TOP to shape the route and in SIDE to make hills. A climb of 8 m or more gets a lift chain automatically, drawn as a bright strip on the track.
+4. Once you have four points, press **Close circuit** to connect back to the station. You can also click the station or its glowing ring. Brakes are added automatically before the station.
 5. Press RIDE IT, or press R.
 
-Closed the loop with no hill at all? It still rides. A genuinely flat circuit gets station-tire drive at about 23 km/h, since gravity has nothing to spend. Raise a point 8 m to get a proper lift-and-drop ride.
+Closed the loop with no hill at all? It still rides, but slowly: a flat circuit relies on the simulator's minimum-speed assist (about 4 km/h outside the station approach), not powered track. Raise a point at least 8 m above the previous point to get a lift climb.
 
 ## The editor
 
@@ -88,12 +88,12 @@ On small screens the panels stack. It still works, it is just taller.
 
 - A flagged lift node gives you a chain lift from that node.
 - Any climb of 8 m or more between two nodes gets a chain lift automatically, flagged or not.
-- On a climbing lift segment the chain holds the train at 7.0 m/s (25 km/h). It only engages uphill. The station dispatches at 6.5 m/s (23 km/h), so a long flat lead-in no longer takes all day.
+- On a climbing lift segment the chain holds the train at 7.0 m/s (25 km/h). It only engages uphill, so a long flat lead-in before the lift can be slow.
 - One big lift at the start is the classic shape: up slow, down fast, spend the height for the rest of the lap.
 
 ### Drops, hills, and speed
 
-- On a gravity coaster, speed comes from height: gravity from slope, minus drag and rolling friction. A flat-only layout is the exception - it uses a small powered tire-drive floor. No invisible mountain.
+- Speed comes from gravity on slopes, minus drag and rolling friction. The minimum-speed assist keeps the train moving on flat or underpowered stretches.
 - A drop that falls short will not magically make the next hill. Raise the first hill or lower the next one.
 - Check grade in the selected-node readout. A wall is not a hill.
 
@@ -115,8 +115,8 @@ On small screens the panels stack. It still works, it is just taller.
 
 Press RIDE IT or R.
 
-- The train starts at the station.
-- Climbing lift segments hold chain speed. The station dispatches the train; flat-only circuits receive tire power. On regular gravity coasters, everything beyond the lift is gravity, drag and friction doing their jobs.
+- The train starts from rest at the station.
+- Climbing lift segments hold chain speed. On unpowered track, gravity, drag and friction govern speed, with a minimum-speed assist to prevent stalls.
 - The brake run in the final approach to the station slows the train to a stop at the station. That ends the lap. No button mash, no missed stop.
 - HUD shows speed in km/h, height, and live G-force.
 - Cameras: POV, chase, orbit. Press C to cycle. Esc to exit.
@@ -133,7 +133,7 @@ Below the stats, one note explains what the simulator **actually did**. If it ha
 
 **Restart Lap** and **Ride Again** both clear the previous G-force trace; the graph always belongs to the current lap.
 
-Then: Ride Again, or Back to Edit.
+Then: Ride Again, or Back to Edit to return to the drafting view you were using.
 
 Read your Gs honestly. High max G with a near-zero min G usually means one heroic hill and one violent corner. Fix the corner.
 

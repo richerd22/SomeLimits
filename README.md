@@ -40,7 +40,7 @@ Round 30 shows a **cyan curved preview of the real next rail section** alongside
 
 The one-tap **LEVEL / LEFT / RIGHT / DROP** actions now have optional section dimensions: inside the collapsible inspector, set straight/turn run, turn angle, drop run, or drop height. Defaults are unchanged and one tap is still enough; advanced preferences never enter coaster files or physics. See [Round 31 section controls](wiki/advanced-section-dimensions-round31.md).
 
-Round 32 introduces a **simultaneous, editable linked 2D drawing pane** alongside the 3D coaster. Switch the secondary pane among TOP/SIDE/FRONT, drag real control nodes to shape turns, lifts or drops while the main camera stays in 3D, or tap the paper to extend an open track. It shares the original Undo/Redo and track data, supports independent pan/zoom/FIT, and uses just one lightweight Canvas2D—**no second WebGL context or physics copy**. Visible by default on roomy desktops; toggle with J or the inspector. [Engineering notes and limitations](wiki/linked-drafter-round32.md).
+Round 32 introduces a **simultaneous, editable linked 2D drawing pane** alongside the 3D coaster. Switch the secondary pane among TOP/SIDE/FRONT, drag real control nodes to shape turns, lifts or drops while the main camera stays in 3D, or tap the paper to extend an open track. It shares the original Undo/Redo and track data, supports independent pan/zoom/FIT, and uses just one lightweight Canvas2D—**no second WebGL context or physics copy**. Enable Advanced to access it; toggle with J or the inspector. [Engineering notes and limitations](wiki/linked-drafter-round32.md).
 
 The linked TOP/SIDE/FRONT drawing pane can now **move and resize** without covering the same part of your coaster: drag its header to reposition, drag the lime corner to resize, and use arrow keys on the focused resize handle for keyboard precision. Its workspace layout survives reloads independently of saved coaster geometry and physics. [Round 33 workspace design](wiki/linked-workspace-round33.md).
 
@@ -65,10 +65,11 @@ Round 41 adds precise **−T / +T** buttons beside the primary tangent control. 
 - A complete closed-circuit coaster, end to end: station, lift hill, drops, banked turns, inversions if you build them, brake run back to the station.
 - Building is just placing points and dragging things:
   - Banking lives on the point itself (drag the blue grip around it, shift-drag, or a slider), with a local blend. No roll-node objects. On mobile, the grip adapts to zoom so it remains visually grab-able from a full-coaster view.
-  - Any climb of 8 m or more between points gets a chain lift automatically - drawn on the track as a bright strip - so a first build cannot stall for want of a menu. There is no lift button to find.
-  - Height is by hand: drag a lime point up/down, drag the orange cap above it for precision, or use the height slider. Points land at ground level, so a drop is simply what happens after a hill.
+  - Any climb of 8 m or more between points gets a chain lift automatically, drawn on the track as a bright strip. Brakes are automatic before the station.
+  - TOP keeps the last point's height when drawing; SIDE sets the height where you click. Advanced opens FRONT (also sets height), 3D (ground clicks on a draft place points at 3 m), and precision controls.
   - Each dragged point stays where you leave it. Neighbouring control points and banking are never silently rewritten on release; the spline handles smooth track transitions between your points.
-- Ride mode with POV, chase, and orbit cameras, a live G-force HUD, and a lap summary that explains when the simulator had to assist a slow section. Station tires dispatch the train and keep truly flat circuits moving; chain lifts run at 7 m/s.
+- The build guide leads from placing the station to closing the circuit and riding. From a blank plot you can also add an editable Starter loop and undo it in one step.
+- Ride mode with POV, chase, and orbit cameras, a live G-force HUD, and a lap summary that explains when the simulator had to assist a slow section. The train starts from rest, the minimum-speed assist keeps flat circuits moving slowly, and chain lifts run at 7 m/s.
 - Presets that are rideable as loaded, including a vertical loop you can pull apart to see how it is built.
 - A library in your browser (localStorage), plus JSON export/import even for unfinished drafts, share links that encode complete coasters in the URL, a NoLimits 2-style CSV spline bridge both ways, and PNG screenshots. Blueprints are drawn only when their cards come into view, not stored as base64 ballast.
 

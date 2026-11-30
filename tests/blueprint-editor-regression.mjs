@@ -6,6 +6,17 @@ const html=readFileSync(new URL('../play/index.html',import.meta.url),'utf8');
 const moduleScript=html.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
 assert.ok(moduleScript,'the game module exists');
 new Function(moduleScript.replace(/^import[^\n]*\n/gm,'')); // browser JS syntax
+const guideSource=moduleScript.match(/function buildGuide\([\s\S]*?\n}/)?.[0];
+assert.ok(guideSource,'the persistent guide must use the production step selector');
+const buildGuide=new Function(guideSource+'; return buildGuide;')();
+assert.match(buildGuide(true,0,false,'top','Click')[1],/place your station/);
+assert.match(buildGuide(true,0,false,'side','Click')[1],/Switch to TOP/);
+assert.match(buildGuide(true,1,false,'top','Tap')[1],/^Tap.*3 more points at the current height/);
+assert.match(buildGuide(true,3,false,'side','Click')[1],/1 more point at the height you choose/);
+assert.match(buildGuide(true,2,false,'3d','Click')[1],/2 more points at 3 m/);
+assert.match(buildGuide(true,4,true,'top','Click')[1],/Press Close circuit/);
+assert.match(buildGuide(false,4,false,'top','Click')[1],/Press RIDE IT/);
+console.log('PASS persistent build guide selects station, points, closure and test ride by editor state');
 const a=moduleScript.indexOf('function openExtension(a, b, kind) {');
 const b=moduleScript.indexOf('function extendOpenTrack(kind',a);
 assert.ok(a>=0&&b>a,'the actual continuation helper must be available');

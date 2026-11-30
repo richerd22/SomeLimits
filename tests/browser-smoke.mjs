@@ -87,6 +87,84 @@ try {
     '--enable-unsafe-swiftshader','--enable-webgl'
   ]});
 
+  const guidedDesktop=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1});
+  const guide=await guidedDesktop.newPage();
+  const guideErrors=await prepare(guide);
+  const guideState=()=>guide.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')));
+  const step=()=>guide.locator('#buildStep').textContent();
+  const closeCircuit=guide.locator('#btnCloseCircuit');
+  const rideButton=guide.locator('#btnRide');
+  await guide.locator('#btnStartNew').click();
+  assert.match(await step(),/PLACE STATION/);
+  assert.equal(await closeCircuit.isVisible(),false);
+  assert.equal(await rideButton.isDisabled(),true);
+  for(const selector of ['#btnGridSnap','#btnPrimaryTangent','#nodePositionFields','#linkedPane','[data-editor-view="front"]','[data-editor-view="3d"]'])
+    assert.equal(await guide.locator(selector).isVisible(),false,selector+' is hidden by default');
+  for(const selector of ['[data-editor-view="top"]','[data-editor-view="side"]','#btnAdvanced','#trackLegend'])
+    assert.equal(await guide.locator(selector).isVisible(),true,selector+' is visible by default');
+  const screenshots=process.env.SOMELIMITS_SCREENSHOTS;
+  if(screenshots){
+    await guide.waitForFunction(()=>getComputedStyle(document.getElementById('toast')).display==='none');
+    await guide.screenshot({path:path.join(screenshots,'somelimits-blank.png')});
+  }
+  await guide.locator('#btnStarterLoop').click();
+  const starter=await guideState();
+  assert.equal(starter.building,false);
+  assert.ok(starter.nodes.length>=4 && starter.nodes.filter(n=>n.station).length===1);
+  assert.match(await step(),/TEST RIDE/);
+  assert.equal(await rideButton.isEnabled(),true);
+  await guide.locator('#btnUndo').click();
+  assert.deepEqual((await guideState()).nodes,[]);
+  assert.match(await step(),/PLACE STATION/);
+  assert.equal(await guide.locator('#btnStarterLoop').isVisible(),true);
+  await guide.locator('#btnRedo').click();
+  assert.deepEqual(await guideState(),starter);
+  await guide.locator('#btnUndo').click();
+  await guide.mouse.click(535,575);
+  assert.match(await step(),/ADD POINTS/);
+  assert.match(await guide.locator('#buildInstruction').textContent(),/3 more points at the current height/);
+  assert.equal(await guide.locator('#btnStarterLoop').isVisible(),false);
+  // The editor debounces newly placed ground points for 350 ms.
+  await guide.mouse.click(535,330,{delay:400});
+  await guide.mouse.click(870,330,{delay:400});
+  assert.equal(await closeCircuit.isVisible(),false);
+  await guide.mouse.click(870,575,{delay:400});
+  assert.equal((await guideState()).nodes.length,4);
+  assert.match(await step(),/CLOSE CIRCUIT/);
+  assert.equal(await closeCircuit.isVisible(),true);
+  assert.equal(await rideButton.isDisabled(),true);
+  if(screenshots){
+    await guide.waitForFunction(()=>getComputedStyle(document.getElementById('toast')).display==='none');
+    await guide.screenshot({path:path.join(screenshots,'somelimits-closable.png')});
+  }
+  await closeCircuit.click();
+  assert.equal((await guideState()).building,false);
+  assert.equal(await closeCircuit.isVisible(),false);
+  assert.match(await step(),/TEST RIDE/);
+  await guide.locator('[data-editor-view="side"]').click();
+  const sideView=guide.locator('[data-editor-view="side"]');
+  await rideButton.click();
+  assert.equal(await guide.locator('#modeTxt').textContent(),'RIDE');
+  await guide.locator('#btnExitRide').click();
+  assert.equal(await sideView.getAttribute('aria-pressed'),'true','exiting a ride restores SIDE drafting');
+  const advanced=guide.locator('#btnAdvanced');
+  await advanced.click();
+  assert.equal(await advanced.getAttribute('aria-expanded'),'true');
+  assert.equal(await guide.locator('#btnGridSnap').isVisible(),true);
+  await guide.locator('#btnGridSnap').click();
+  await guide.reload();
+  await guide.waitForFunction(()=>window.__slBooted);
+  await guide.locator('#btnStartBuild').click();
+  assert.equal(await advanced.getAttribute('aria-expanded'),'true','Advanced persists after reload');
+  assert.equal(await guide.locator('#btnGridSnap').textContent(),'snap: 1m');
+  await advanced.click();
+  assert.equal(await guide.locator('#btnGridSnap').isVisible(),false);
+  assert.equal(await guide.locator('#linkedPane').isVisible(),false);
+  assert.equal(await guide.locator('[data-editor-view="top"]').getAttribute('aria-pressed'),'true');
+  assert.deepEqual(guideErrors,[]);
+  console.log('PASS desktop blank to ride: persistent steps, explicit closure, undoable Starter loop, Advanced preference, and SIDE return');
+  await guidedDesktop.close();
+
   // Desktop: real game boot, editing, autosave, library save and lazy PNG.
   const desktop=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1,acceptDownloads:true});
   const p=await desktop.newPage();
@@ -186,6 +264,7 @@ try {
   console.log('PASS desktop draft rescue: 1-node open build exported and restored without closing the circuit');
   /* Round 32: actual simultaneous 3D + independently editable SIDE/FRONT
      drafting canvas, no second WebGL renderer, same points and history. */
+  await p.locator('#btnAdvanced').click();
   assert.equal(await p.locator('#linkedPane').isVisible(),true,
     'roomy desktop should show linked drawing by default');
   await p.locator('[data-editor-view="3d"]').click();
@@ -429,6 +508,7 @@ try {
     'new coaster must start in 2D blueprint view');
   /* Existing real mobile cap/grip/orbit regressions explicitly exercise
      classic 3D; the new blueprint authoring journey runs afterward. */
+  await mp.locator('#btnAdvanced').tap();
   await mp.locator('[data-editor-view="3d"]').tap();
   const blank=await mp.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')));
   assert.equal(blank.building,true);
@@ -1257,6 +1337,8 @@ try {
   const q=await multi.newPage();
   const multiErrors=await prepare(q);
   await q.locator('#btnStartBuild').tap();
+  await q.locator('#btnAdvanced').tap();
+  await q.locator('[data-editor-view="3d"]').tap();
   await q.locator('#fileImp').setInputFiles([{
     name:'five-point-test.somelimits.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify({app:'somelimits',version:1,
