@@ -708,11 +708,10 @@ try {
   await send('touchStart',[finger(76,exactCapStart.cap.x,exactCapStart.cap.y)]);
   await send('touchMove',[finger(76,targetCap.x,targetCap.y)]);
   await send('touchEnd',[]);
-  await mp.waitForFunction(height=>{
-    const doc=JSON.parse(localStorage.getItem('somelimits-autosave-v1'));
-    return doc?.nodes?.length===1&&Math.abs(doc.nodes[0].h-height)<=0.1;
-  },targetHeight,{timeout:11000});
+  await mp.waitForTimeout(350);
   const afterExactCap=await mp.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')));
+  assert.ok(Math.abs(afterExactCap.nodes[0].h-targetHeight)<=0.1,
+    'projected 19m cap target landed at '+afterExactCap.nodes[0].h+'m');
   assert.equal(afterExactCap.nodes[0].x,beforeExactCap.nodes[0].x,'exact cap target moved x');
   assert.equal(afterExactCap.nodes[0].z,beforeExactCap.nodes[0].z,'exact cap target moved z');
   assert.equal(afterExactCap.nodes[0].bank,beforeExactCap.nodes[0].bank,'exact cap target moved bank');
