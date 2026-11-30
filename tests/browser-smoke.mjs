@@ -437,6 +437,7 @@ try {
     'new coaster must start in 2D blueprint view');
   assert.equal(await mp.locator('#editorDock').isVisible(),false,
     'phone cold start keeps precision view taxonomy behind Workshop');
+  await mp.locator('#btnPanel').tap();
   await mp.locator('#btnWorkshop').tap();
   /* Existing real mobile cap/grip/orbit regressions explicitly exercise
      classic 3D; the new blueprint authoring journey runs afterward. */
