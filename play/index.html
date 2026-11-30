@@ -2674,7 +2674,8 @@ function buildClickAtGround(pt) {
    the flag flips off, and the closed game takes over untouched. */
 function closeLoop() {
   const st = nodes[0];
-  if (nodes.length > 4 && Math.hypot(nodes[nodes.length - 1].x - st.x, nodes[nodes.length - 1].z - st.z) < 2) nodes.pop();
+  const end = nodes[nodes.length - 1];
+  if (nodes.length > 4 && Math.hypot(end.x - st.x, end.h - st.h, end.z - st.z) < 2) nodes.pop();
   building = false;
   selected = Math.max(0, nodes.findIndex(n => n.station));
   buildTrack(); commit();
