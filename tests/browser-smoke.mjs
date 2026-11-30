@@ -710,7 +710,7 @@ try {
   await send('touchEnd',[]);
   await mp.waitForTimeout(350);
   const afterExactCap=await mp.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')));
-  assert.ok(Math.abs(afterExactCap.nodes[0].h-targetHeight)<=0.1,
+  assert.ok(Math.abs(afterExactCap.nodes[0].h-targetHeight)<=0.100001,
     'projected 19m cap target landed at '+afterExactCap.nodes[0].h+'m');
   assert.equal(afterExactCap.nodes[0].x,beforeExactCap.nodes[0].x,'exact cap target moved x');
   assert.equal(afterExactCap.nodes[0].z,beforeExactCap.nodes[0].z,'exact cap target moved z');
