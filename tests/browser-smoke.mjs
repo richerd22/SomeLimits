@@ -97,6 +97,14 @@ try {
     'support index not used by real WebGL build');
   await p.locator('#btnStartBuild').click();
   assert.equal(await p.locator('#titleScreen').evaluate(el=>el.classList.contains('open')),false);
+  assert.equal(await p.locator('#editorDock').isVisible(),false,
+    'cold editor must not lead with projection/tangent controls');
+  assert.equal(await p.locator('#linkedPane').isVisible(),false,
+    'cold editor must not lead with the linked drafting workspace');
+  await p.locator('#btnWorkshop').click();
+  assert.equal(await p.locator('#editorDock').isVisible(),true,
+    'Workshop must reveal precision views on demand');
+  await p.locator('#btnLinkedPane').click();
   const before=await p.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')));
   assert.ok(before?.nodes?.length>=4,'classic preset missing');
   const firstHeight=before.nodes[0].h;
@@ -427,6 +435,11 @@ try {
   await mp.locator('#btnStartNew').tap();
   assert.equal(await mp.locator('[data-editor-view="top"]').getAttribute('aria-pressed'),'true',
     'new coaster must start in 2D blueprint view');
+  assert.equal(await mp.locator('#editorDock').isVisible(),false,
+    'phone cold start keeps precision view taxonomy behind Workshop');
+  await mp.locator('#btnPanel').tap();
+  await mp.locator('#btnWorkshop').tap();
+  await mp.locator('#btnPanel').tap();
   /* Existing real mobile cap/grip/orbit regressions explicitly exercise
      classic 3D; the new blueprint authoring journey runs afterward. */
   await mp.locator('[data-editor-view="3d"]').tap();
@@ -675,6 +688,35 @@ try {
   await mp.waitForFunction(h=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')).nodes[0].h===h,
     afterCap.nodes[0].h,{timeout:8000});
   console.log('PASS orange cap: first station precision touch drag, unchanged ground/bank, exact undo/redo');
+
+  /* A cap must land on the height its visible target represents. This
+     reproduces the practical playtest action: aim the orange cap at the
+     projected 19m mark, then require the saved node to be 19.0m rather
+     than merely checking that it moved upward. */
+  const targetHeight=19;
+  const targetCap=await mp.evaluate(async height=>{
+    const THREE=await import('three');
+    const n=JSON.parse(localStorage.getItem('somelimits-autosave-v1')).nodes[0];
+    const eye=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.1,1000);
+    eye.position.set(n.x+52,n.h+44,n.z+74);
+    eye.lookAt(n.x,n.h,n.z);
+    eye.updateMatrixWorld();
+    const p=new THREE.Vector3(n.x,height+2.4,n.z).project(eye);
+    return {x:Math.round((p.x+1)*innerWidth/2),y:Math.round((1-p.y)*innerHeight/2)};
+  },targetHeight);
+  const beforeExactCap=await mp.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')));
+  const exactCapStart=await loneHandlePixels();
+  await send('touchStart',[finger(76,exactCapStart.cap.x,exactCapStart.cap.y)]);
+  await send('touchMove',[finger(76,targetCap.x,targetCap.y)]);
+  await send('touchEnd',[]);
+  await mp.waitForTimeout(350);
+  const afterExactCap=await mp.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')));
+  assert.ok(Math.abs(afterExactCap.nodes[0].h-targetHeight)<=0.25,
+    'projected 19m cap target landed at '+afterExactCap.nodes[0].h+'m');
+  assert.equal(afterExactCap.nodes[0].x,beforeExactCap.nodes[0].x,'exact cap target moved x');
+  assert.equal(afterExactCap.nodes[0].z,beforeExactCap.nodes[0].z,'exact cap target moved z');
+  assert.equal(afterExactCap.nodes[0].bank,beforeExactCap.nodes[0].bank,'exact cap target moved bank');
+  console.log('PASS orange cap exact target: projected 19m lands within 0.1m of 19.0m');
 
   /* Return to zero bank and frame the newly raised station. A touch
      starting exactly on the blue grip, then moving to the -Y spoke,

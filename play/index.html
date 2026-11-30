@@ -225,6 +225,7 @@
   <input type="text" id="inpName" maxlength="60">
   <div class="row" style="margin-top:6px">
     <button id="btnNew" class="primary" style="flex:1">+ new coaster</button>
+    <button id="btnWorkshop" type="button" aria-pressed="false" title="Show precision views, tangent shaping and linked drafting">workshop</button>
   </div>
   <div class="sub" style="margin-top:4px">blank plot, nothing on it. you place the station, lay every point, close the loop yourself - the way it used to work. replaces the coaster on screen and overwrites its autosave - save to library first if you want to keep this one.</div>
   <div class="row" style="margin-top:6px">
@@ -245,7 +246,7 @@
     <div>nodes<b id="dsN">-</b></div>
   </div>
   <hr>
-  <div class="row" style="margin-bottom:9px">
+  <div id="workshopWorkspace" class="row" style="margin-bottom:9px" hidden>
     <button id="btnLinkedPane" type="button" title="Show an editable TOP/SIDE/FRONT pane while keeping the 3D camera open">linked 2D pane: off</button>
     <span class="sub">dual-view drafting · J</span>
   </div>
@@ -1034,6 +1035,7 @@ let track = null;            // result of computeTrack(nodes)
    the normal game takes over completely. */
 let building = false;
 let linkedPane = null;
+let workshopOpen = false;
 let hoverPt = null;          // ground point under the cursor (snap-ring hover)
 const CLOSE_R = 9;           // snap radius (m) around the station entry.
                              // was 13 until the round-5 playtest caught it
@@ -2499,7 +2501,7 @@ function syncBuildUI() {
   $('btnRide').textContent = building ? 'RIDE IT - close the loop first' : 'RIDE IT';
   els.station.disabled = building;
   $('buildTools').style.display = mode === 'edit' && building ? 'block' : 'none';
-  $('sectionOptions').style.display = mode === 'edit' && building ? 'block' : 'none';
+  $('sectionOptions').style.display = mode === 'edit' && building && workshopOpen ? 'block' : 'none';
   for (const id of ['btnContinue', 'btnTurnLeft', 'btnTurnRight', 'btnMakeDrop'])
     $(id).disabled = !building || nodes.length === 0;
   const key = (building ? 'b' : '-') + nodes.length + ':' + editorView;
@@ -2862,13 +2864,13 @@ function setMode(m) {
   $('hud').style.display = m === 'ride' ? 'block' : 'none';
   $('ggraph').style.display = m === 'ride' ? 'block' : 'none';
   $('hint').style.display = m === 'edit' ? 'block' : 'none';
-  $('editorDock').style.display = m === 'edit' ? 'block' : 'none';
+  $('editorDock').style.display = m === 'edit' && workshopOpen ? 'block' : 'none';
   if (handleGroup) handleGroup.visible = m === 'edit';
   controls.enabled = m === 'edit';
   trainGroup.visible = m === 'ride';
   if (m === 'edit') { ride = null; camera.up.set(0, 1, 0); if (AC && windGain) windGain.gain.setTargetAtTime(0, AC.currentTime, 0.08); }
   $('buildTools').style.display = m === 'edit' && building ? 'block' : 'none';
-  $('sectionOptions').style.display = m === 'edit' && building ? 'block' : 'none';
+  $('sectionOptions').style.display = m === 'edit' && building && workshopOpen ? 'block' : 'none';
   updateDraftingVisibility();
   linkedPane?.syncMode();
 }
@@ -4416,14 +4418,14 @@ linkedPane = createLinkedDrafter({
   }
 });
 const LINKED_VISIBLE_KEY='somelimits-linked-drafter-visible-v1';
-let linkedPaneVisible=innerWidth>=1200; // default visible desktop, closed phone
+let linkedPaneVisible=false; // the optional dual-view workspace starts behind Workshop on every screen
 try {
   const saved=localStorage.getItem(LINKED_VISIBLE_KEY);
   if(saved==='1'||saved==='0')linkedPaneVisible=saved==='1';
 } catch {}
 function setLinkedPaneVisible(open){
   linkedPaneVisible=!!open;
-  linkedPane.setVisible(linkedPaneVisible);
+  linkedPane.setVisible(workshopOpen && linkedPaneVisible);
   $('btnLinkedPane').textContent='linked 2D pane: '+(linkedPaneVisible?'on':'off');
   $('btnLinkedPane').setAttribute('aria-pressed',String(linkedPaneVisible));
   try {localStorage.setItem(LINKED_VISIBLE_KEY,linkedPaneVisible?'1':'0')}catch{}
@@ -4432,6 +4434,28 @@ function toggleLinkedPane(){
   if(mode==='edit')setLinkedPaneVisible(!linkedPane.isVisible());
 }
 $('btnLinkedPane').addEventListener('click',toggleLinkedPane);
+
+/* The direct canvas editor is the default surface. Precision projections,
+   tangent constraints and the second drafting pane remain available together
+   behind one deliberate Workshop door, never as a prerequisite for placing
+   points, shaping hills or riding. This is UI preference only. */
+const WORKSHOP_KEY='somelimits-workshop-v1';
+try { workshopOpen=localStorage.getItem(WORKSHOP_KEY)==='1'; } catch {}
+function syncWorkshopVisibility(){
+  const editing=mode==='edit';
+  $('editorDock').style.display=editing&&workshopOpen?'block':'none';
+  $('workshopWorkspace').hidden=!workshopOpen;
+  $('sectionOptions').style.display=editing&&building&&workshopOpen?'block':'none';
+  linkedPane.setVisible(editing&&workshopOpen&&linkedPaneVisible);
+}
+function setWorkshopOpen(open){
+  workshopOpen=!!open;
+  $('btnWorkshop').setAttribute('aria-pressed',String(workshopOpen));
+  $('btnWorkshop').textContent=workshopOpen?'workshop: on':'workshop';
+  try { localStorage.setItem(WORKSHOP_KEY,workshopOpen?'1':'0'); } catch {}
+  syncWorkshopVisibility();
+}
+$('btnWorkshop').addEventListener('click',()=>setWorkshopOpen(!workshopOpen));
 
 /* The second viewport is a workspace window: position and dimensions
    belong to editor preferences, NEVER to coaster node documents.
@@ -4525,6 +4549,7 @@ linkedResize.addEventListener('keydown',e=>{
 });
 addEventListener('resize',restoreLinkedWindowLayout);
 setLinkedPaneVisible(linkedPaneVisible);
+setWorkshopOpen(workshopOpen);
 
 /* ---------------- boot + main loop ---------------- */
 (function boot() {
