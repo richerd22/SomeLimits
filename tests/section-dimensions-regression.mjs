@@ -46,8 +46,8 @@ const required=[
   "localStorage.setItem(SECTION_PREF_KEY,JSON.stringify(sectionPrefs));",
   "const next = openExtension(a, b, kind, sectionPrefs);",
   "nodes.push(openExtension(a, b, 'level', sectionPrefs));",
-  "$('sectionOptions').style.display = mode === 'edit' && building ? 'block' : 'none';",
-  "$('sectionOptions').style.display = m === 'edit' && building ? 'block' : 'none';"
+  "$('sectionOptions').style.display = mode === 'edit' && building && workshopOpen ? 'block' : 'none';",
+  "$('sectionOptions').style.display = m === 'edit' && building && workshopOpen ? 'block' : 'none';"
 ];
 for(const word of required)assert.ok(source.includes(word),'missing UI/selection lifecycle '+word);
 for(const id of ['sectionOptions','optSectionLength','optSectionTurn','optSectionDropRun','optSectionDropHeight'])
