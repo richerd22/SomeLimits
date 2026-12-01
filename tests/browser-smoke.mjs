@@ -720,7 +720,7 @@ try {
   assert.equal(afterDrag.nodes.length,4,'drag must not place new track');
   assert.notDeepEqual(afterDrag.nodes[3],beforeDrag.nodes[3],'touch drag moves the last node');
   await phone.locator('#btnPanel').tap();
-  assert.equal(await phone.locator('#btnAdvanced').getAttribute('aria-pressed'),'false');
+  assert.equal(await phone.locator('#btnAdvanced').getAttribute('aria-expanded'),'false');
   const nodeIndex=phone.locator('#nodeIdx');
   const selected=(await nodeIndex.textContent()).trim();
   for (const id of ['btnPrevNode','btnNextNode']) {
