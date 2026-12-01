@@ -88,6 +88,7 @@ On small screens the panels stack. It still works, it is just taller.
 
 - Select a point to change the section leaving it. **Auto** is the default on new and existing tracks: it adds a chain to climbs of 8 m or more, honors any lift flag in an older save, and adds brakes before the station.
 - **Lift** adds a chain, **Brakes** slow the train, and **Normal** adds neither, even on an automatic climb or the approach to the station. TOP and SIDE show normal track in blue, lift in lime, and brakes in orange.
+- **Booster** uses tires to accelerate the train toward a target speed even on flat track. Set the target from 5 to 80 km/h (default 25 km/h). A booster does not slow a train that passes through faster than the target. Booster spans are purple.
 - On a climbing lift segment the chain holds the train at 7.0 m/s (25 km/h). It only engages uphill, so a long flat lead-in before the lift can be slow.
 - One big lift at the start is the classic shape: up slow, down fast, spend the height for the rest of the lap.
 
@@ -96,6 +97,8 @@ On small screens the panels stack. It still works, it is just taller.
 - Speed comes from gravity on slopes, minus drag and rolling friction. The minimum-speed assist keeps the train moving on flat or underpowered stretches.
 - A drop that falls short will not magically make the next hill. Raise the first hill or lower the next one.
 - Check grade in the selected-node readout. A wall is not a hill.
+- Once the circuit is closed, a short pre-ride simulation checks for sustained minimum-speed crawling and extreme vertical or lateral G. Highlighted spans are pink; tap the warning count in the guide to jump to each affected point. Brief spikes and ordinary slow sections are omitted. This is a gameplay hint, not a real-world safety check.
+- **Smooth** moves the selected point and its immediate neighbors partway toward their surrounding height and bank values without moving them sideways. Undo reverses the entire change.
 
 ### Inversions
 

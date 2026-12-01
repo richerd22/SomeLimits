@@ -61,9 +61,11 @@
     font-size:12px;color:#dfe6ee;z-index:6}
   #buildStep{display:block;color:#C6FF00;font-size:10px;letter-spacing:.09em;margin-bottom:3px}
   #hint button{margin:0;min-height:30px}
-  #hint [hidden],body:not(.advanced) [data-advanced]{display:none!important}
+  #btnRideWarnings{border-color:#ff6996;color:#ffb0c7}
+  #hint [hidden],#boosterOptions[hidden],body:not(.advanced) [data-advanced]{display:none!important}
   #trackLegend{margin-top:7px}
-  #trackLegend .key{display:inline-block;width:8px;height:8px;margin-right:4px;border-radius:2px}
+  #trackLegend .legendTypes{display:flex;gap:3px;font-size:9px}
+  #trackLegend .key{display:inline-block;width:6px;height:6px;margin-right:2px;border-radius:2px}
   #selSegment{display:block;width:100%;margin-top:3px;background:#1a2330;color:#dfe6ee;border:1px solid #33445a;border-radius:3px;padding:5px 7px;font:inherit}
   #toast{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:#141c26;border:1px solid #C6FF00;color:#dfe6ee;border-radius:4px;padding:8px 14px;font-size:12px;z-index:60;display:none}
   #hLabel{position:absolute;transform:translate(-50%,-100%);background:#141c26;border:1px solid #e8720c;color:#ffd9ae;border-radius:3px;padding:2px 7px;font-size:12px;z-index:6;display:none;pointer-events:none;white-space:nowrap}
@@ -124,7 +126,7 @@
     input[type=text]{padding:10px 8px}
     input[type=range]{height:42px}
     .chk{min-height:42px}
-    #hint button,#editorDock button,#linkedPane button{min-height:42px}
+    #hint button,#editorDock button,#linkedPane button,#btnSmooth{min-height:42px}
     #toast{pointer-events:none}
   }
 
@@ -265,6 +267,7 @@
   <div class="sub" id="segInfo" style="margin-top:4px"></div>
   <div class="row" style="margin-top:4px">
     <button id="btnAdd" title="At the end: extend. Between nodes: refine by inserting directly ON the existing spline.">+ node</button>
+    <button id="btnSmooth" type="button" title="Ease this point and its neighbors toward a smoother height and bank">Smooth</button>
     <button id="btnDel" class="warn">delete node</button>
   </div>
   <details id="sectionOptions" style="margin-top:9px;display:none" data-advanced>
@@ -286,7 +289,11 @@
     <option value="lift">Lift</option>
     <option value="brakes">Brakes</option>
     <option value="normal">Normal</option>
+    <option value="booster">Booster</option>
   </select>
+  <label id="boosterOptions" hidden>Booster target (km/h)
+    <input id="inpBoosterSpeed" type="number" min="5" max="80" step="1" value="25">
+  </label>
   <label class="chk"><input type="checkbox" id="chkStation"> station at this node</label>
   <hr>
   <div class="sub">PRESETS</div>
@@ -365,7 +372,7 @@
   </div>
   <div id="dockGuide">3D: drag empty space to orbit, right-drag to pan, scroll to zoom.</div>
   <div id="trackLegend" class="sub">
-    <div><span class="key" data-span-color="normal"></span>Normal · <span class="key" data-span-color="lift"></span>Lift · <span class="key" data-span-color="brakes"></span>Brakes</div>
+    <div class="legendTypes"><span><span class="key" data-span-color="normal"></span>Normal</span><span><span class="key" data-span-color="lift"></span>Lift</span><span><span class="key" data-span-color="brakes"></span>Brakes</span><span><span class="key" data-span-color="booster"></span>Booster</span></div>
     Auto: lift on 8 m+ climbs; brakes before the station.
   </div>
 </div>
@@ -398,6 +405,7 @@
     <button id="btnStarterLoop" type="button" hidden>Starter loop</button>
     <button id="btnCloseCircuit" class="primary" type="button" hidden>Close circuit</button>
     <button id="btnRide" class="primary" type="button">RIDE IT</button>
+    <button id="btnRideWarnings" type="button" hidden title="Jump to the next span with a ride warning"></button>
   </div>
 </div>
 <div id="toast"></div>
@@ -493,7 +501,8 @@
     <ul>
       <li><b>New coaster</b> opens a blank TOP drawing. Click to place your station and add at least three more points, then press <b>Close circuit</b>. Or press <b>Starter loop</b> on a blank plot for a circuit you can edit and ride right away; Undo takes you back to blank.</li>
       <li><b>TOP</b> clicks keep the last point's height. <b>SIDE</b> clicks set height and keep the hidden coordinate; drag points in SIDE to make hills. <b>Advanced</b> reveals FRONT, 3D and precision tools. FRONT also sets height; 3D ground clicks in a draft place points at 3 m. In 3D, drag a lime point sideways to move it or up/down to raise it; the orange cap and height slider let you change height directly.</li>
-      <li><b>Track after this point</b> sets the outgoing span. <b>Auto</b> adds a lift on climbs of 8 m or more and brakes before the station. <b>Lift</b> adds an uphill chain, <b>Brakes</b> slow the train, and <b>Normal</b> adds neither. The drawing colors show which sections have lift or brakes. A flat circuit relies on the simulator's minimum-speed assist.</li>
+      <li><b>Track after this point</b> sets the outgoing span. <b>Auto</b> adds a lift on climbs of 8 m or more and brakes before the station. <b>Lift</b> adds an uphill chain, <b>Brakes</b> slow the train, and <b>Normal</b> adds neither. Purple <b>Booster</b> tires accelerate toward the selected speed (25 km/h by default), including on flat track. Without power, flat track can rely on the minimum-speed assist.</li>
+      <li>On a closed circuit, pink warnings mark sustained crawling or extreme G. Click the guide's warning count to find the affected points. <b>Smooth</b> eases the selected point and its neighbors in height and bank; the whole change is undoable.</li>
       <li>on a closed circuit, <b>double-click</b> the rail to insert a point, or click empty TOP/3D ground to insert a point into the closest section. Banking past +/-90 degrees rolls the train over - rolls are banking, loops are shapes (next section).</li>
       <li><b>drag the blue grip</b> around the selected node to bank it - the grip rides a ring around the point on the end of a bar, sitting wherever the current bank has rolled it; pull it around and the track rolls with your hand, degrees floating by the point. <b>shift-drag</b> (or right-drag) a node sideways does the same thing the old way, and the slider drives the same number; all three stay in sync.</li>
       <li>the point stays where you drag it. the neighbours and their banking do not shift when you let go. the track between points is smoothed by the spline, not by moving your points behind your back.</li>
@@ -613,7 +622,17 @@ const PRESETS = {
 };
 
 function segmentOverride(value) {
-  return value === 'lift' || value === 'brakes' || value === 'normal' ? value : undefined;
+  return value === 'lift' || value === 'brakes' || value === 'normal' || value === 'booster' ? value : undefined;
+}
+
+function boosterSpeed(value) {
+  return Number.isFinite(value) ? THREE.MathUtils.clamp(Math.round(value), 5, 80) : 25;
+}
+
+function segmentFields(node) {
+  const segment = segmentOverride(node.segment);
+  if (!segment) return {};
+  return segment === 'booster' ? {segment, boosterKmh: boosterSpeed(node.boosterKmh)} : {segment};
 }
 
 function sanitizeNodes(arr) {
@@ -624,7 +643,7 @@ function sanitizeNodes(arr) {
     h: THREE.MathUtils.clamp(+n.h, 0.5, 120),
     bank: THREE.MathUtils.clamp(isFinite(n.bank) ? +n.bank : 0, -180, 180),
     lift: !!n.lift, station: !!n.station,
-    ...(segmentOverride(n.segment) && {segment: n.segment})
+    ...segmentFields(n)
   }));
   if (out.length < 4) return null;
   /* Save/share/import all use this sanitizer. Preserve the first
@@ -646,7 +665,7 @@ function sanitizeDraftNodes(arr) {
     h: THREE.MathUtils.clamp(+n.h, 0.5, 120),
     bank: THREE.MathUtils.clamp(isFinite(n.bank) ? +n.bank : 0, -180, 180),
     lift: !!n.lift, station: false,
-    ...(segmentOverride(n.segment) && {segment: n.segment})
+    ...segmentFields(n)
   }));
   if (out.length) out[0].station = true;
   return out;
@@ -654,6 +673,26 @@ function sanitizeDraftNodes(arr) {
 
 function shortestAngleDelta(a, b) { return ((b - a + 540) % 360) - 180; }
 function lerpAngleDeg(a, b, t) { return a + shortestAngleDelta(a, b) * t; }
+
+function smoothLocalNodes(nodes, selected, closed) {
+  const count = nodes.length;
+  if (count < 2 || !nodes[selected]) return false;
+  const index = i => closed ? (i + count) % count : i;
+  const updates = [];
+  for (let delta = -1; delta <= 1; delta++) {
+    const i = index(selected + delta), n = nodes[i];
+    if (!n) continue;
+    const a = nodes[index(i - 1)], b = nodes[index(i + 1)];
+    const h = Math.round((n.h + ((a ?? b).h + (b ?? a).h) / 2) * 5) / 10;
+    const averageBank = lerpAngleDeg((a ?? b).bank, (b ?? a).bank, 0.5);
+    let bank = Math.round(n.bank + shortestAngleDelta(n.bank, averageBank) / 2);
+    if (bank > 180) bank -= 360;
+    if (bank < -180) bank += 360;
+    if (h !== n.h || bank !== n.bank) updates.push({n, h, bank});
+  }
+  for (const {n, h, bank} of updates) { n.h = h; n.bank = bank; }
+  return updates.length > 0;
+}
 
 // banking at fractional node position f (0..nodes.length), cosine-eased
 function bankAt(nodes, f) {
@@ -779,7 +818,8 @@ function computeTrack(nodes) {
     const lift = override ? override === 'lift' :
       !segmentOverride(nodes[i0].segment) && (!!nodes[i0].lift || climb >= 8);
     samples.push({pos: p.clone(), tan, up, side, s: dist, lift, bankDeg, nodeSeg: i0,
-      ...(explicitSpans && {span}), ...(override && {override})});
+      ...(explicitSpans && {span}), ...(override && {override}),
+      ...(override === 'booster' && {boost: boosterSpeed(nodes[span].boosterKmh) / 3.6})});
   }
   const totalLen = dist;
   /* the station's real address on the loop. this was the
@@ -812,7 +852,8 @@ function sampleAt(track, s) {
     tan: A.tan.clone().lerp(B.tan, t).normalize(),
     up: A.up.clone().lerp(B.up, t).normalize(),
     side: A.side.clone().lerp(B.side, t).normalize(),
-    lift: A.lift, brake: A.brake, s, ...(A.override === 'brakes' && {manualBrake: true})
+    lift: A.lift, brake: A.brake, s, ...(A.override === 'brakes' && {manualBrake: true}),
+    ...(A.boost && {boost: A.boost})
   };
 }
 
@@ -878,6 +919,7 @@ function stepRide(track, ride, dt) {
     if (ride.v > 0.01) a -= 0.05; // rolling friction only while moving
     ride.v += a * h;
     if (here.lift && dhds > 0.01 && ride.v < LIFT_SPEED) ride.v = LIFT_SPEED; // uphill chain
+    if (here.boost && ride.v < here.boost) ride.v = Math.min(here.boost, ride.v + 2.5 * h);
     const dLeft = ((track.stationS - ride.s) % total + total) % total;
     if (here.brake) {
       const vT = here.manualBrake ? 4 : THREE.MathUtils.clamp(dLeft * 0.25, 1.1, 6);
@@ -928,6 +970,44 @@ function stepRide(track, ride, dt) {
   }
   ride.prevVel.copy(vel); ride.hasPrev = true;
   ride.maxV = Math.max(ride.maxV, ride.v);
+}
+
+const WARNING_RULES = [
+  {label: 'long minimum-speed crawl', seconds: 20},
+  {label: 'high vertical G', seconds: 0.5},
+  {label: 'strong negative vertical G', seconds: 0.6},
+  {label: 'high lateral G', seconds: 0.75}
+];
+
+function analyzeRide(track, nodeCount) {
+  const spans = Uint32Array.from(track.samples, (sm, i) =>
+    sm.span ?? (i === SAMPLES ? 0 : Math.min(nodeCount - 1, Math.floor(track.curve.getUtoTmapping(i / SAMPLES) * nodeCount))));
+  const bySpan = new Map();
+  if (!Number.isFinite(track.totalLen) || track.totalLen <= 0) return {spans, bySpan, maxKmh: 0};
+  const dt = 1 / 30;
+  const ride = createRide(track);
+  const runs = WARNING_RULES.map(() => ({steps: 0, spans: new Set()}));
+  for (let i = 0; i < 240 / dt && !ride.finished; i++) {
+    const start = ride.s;
+    const assist = ride.assistSeconds;
+    stepRide(track, ride, dt);
+    if (ride.finished || ride.time < 0.75) continue;
+    const span = spans[Math.floor(start / track.totalLen * SAMPLES) % SAMPLES];
+    const active = [ride.assistSeconds > assist, ride.gVert > 4.5, ride.gVert < -2, Math.abs(ride.gLat) > 3];
+    runs.forEach((run, j) => {
+      if (!active[j]) { run.steps = 0; run.spans.clear(); return; }
+      run.steps++;
+      run.spans.add(span);
+      const rule = WARNING_RULES[j];
+      if (run.steps * dt < rule.seconds) return;
+      for (const owner of run.spans) {
+        if (!bySpan.has(owner)) bySpan.set(owner, new Set());
+        bySpan.get(owner).add(rule.label);
+      }
+      run.spans.clear();
+    });
+  }
+  return {spans, bySpan, maxKmh: Math.round(ride.maxV * 3.6)};
 }
 
 /* Expose what the physics actually did on the lap, not an estimate
@@ -1799,18 +1879,24 @@ function buildPrimaryTangentGuide() {
   handleGroup.add(line);
 }
 
-const SEGMENT_COLORS = {normal: '#82b8d4', lift: '#c6ff58', brakes: '#ff9a5e'};
+const SEGMENT_COLORS = {normal: '#82b8d4', lift: '#c6ff58', brakes: '#ff9a5e', booster: '#d39bff'};
+const WARNING_COLOR = '#ff6996';
 function segmentColor(sample) {
-  return SEGMENT_COLORS[sample.brake ? 'brakes' : sample.lift ? 'lift' : 'normal'];
+  return SEGMENT_COLORS[sample.boost ? 'booster' : sample.brake ? 'brakes' : sample.lift ? 'lift' : 'normal'];
 }
-function buildSegmentRibbon(samples, view) {
+function buildSegmentRibbon(samples, view, paint = segmentColor, width = 0.5) {
   const positions = [], colors = [];
   const normal = new THREE.Vector3(view === 'front' ? 1 : 0, view === 'top' ? 1 : 0, view === 'side' ? 1 : 0);
   const offset = new THREE.Vector3(), color = new THREE.Color();
   for (let i = 0; i < samples.length - 1; i++) {
-    const a = samples[i].pos, b = samples[i + 1].pos;
-    offset.crossVectors(normal, offset.subVectors(b, a)).normalize().multiplyScalar(0.5);
-    color.set(segmentColor(samples[i]));
+    const ink = paint(samples[i], i);
+    if (!ink) continue;
+    const A = samples[i], B = samples[i + 1];
+    const a = view === '3d' ? A.pos.clone().addScaledVector(A.up, 0.3) : A.pos;
+    const b = view === '3d' ? B.pos.clone().addScaledVector(B.up, 0.3) : B.pos;
+    if (view === '3d') offset.copy(A.side).multiplyScalar(width);
+    else offset.crossVectors(normal, offset.subVectors(b, a)).normalize().multiplyScalar(width);
+    color.set(ink);
     for (const [p, sign] of [[a, 1], [a, -1], [b, 1], [b, 1], [a, -1], [b, -1]]) {
       positions.push(p.x + sign * offset.x, p.y + sign * offset.y, p.z + sign * offset.z);
       colors.push(color.r, color.g, color.b);
@@ -1820,10 +1906,45 @@ function buildSegmentRibbon(samples, view) {
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   const ribbon = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
-    vertexColors: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, toneMapped: false
+    vertexColors: true, side: THREE.DoubleSide, depthTest: view === '3d', depthWrite: false, toneMapped: false
   }));
   ribbon.renderOrder = 1;
   return ribbon;
+}
+
+let warningKey = '', warningTimer, warningResult, warningRibbon, warningCursor = 0;
+function warningColor(sample, i) {
+  return warningResult?.bySpan.has(warningResult.spans[i]) ? WARNING_COLOR : null;
+}
+function renderRideWarnings() {
+  const button = $('btnRideWarnings');
+  const count = warningResult?.bySpan.size ?? 0;
+  button.hidden = count === 0;
+  button.textContent = count + (count === 1 ? ' warning' : ' warnings');
+  if (!building && track?.samples.some(s => s.boost))
+    $('dsV').textContent = warningResult ? warningResult.maxKmh + ' km/h' : '—';
+  if (!count || !trackGroup) return;
+  warningRibbon = buildSegmentRibbon(track.samples, editorView, warningColor, editorView === '3d' ? 1.35 : 1.25);
+  warningRibbon.renderOrder = 0;
+  warningRibbon.visible = mode === 'edit';
+  trackGroup.add(warningRibbon);
+}
+function syncRideWarnings() {
+  const key = building ? '' : JSON.stringify(nodes);
+  if (key !== warningKey) {
+    warningKey = key;
+    clearTimeout(warningTimer);
+    warningResult = null;
+    warningCursor = 0;
+    if (key) {
+      warningTimer = setTimeout(() => {
+        warningResult = analyzeRide(track, nodes.length);
+        renderRideWarnings();
+        linkedPane?.refresh();
+      }, 300);
+    }
+  }
+  renderRideWarnings();
 }
 
 function buildTrack() {
@@ -1838,10 +1959,13 @@ function buildTrack() {
   }
   prevLiftSeen = hasLift;
   disposeEditGroup(trackGroup);
+  warningRibbon = null;
   disposeEditGroup(handleGroup);
   trackGroup = new THREE.Group(); handleGroup = new THREE.Group();
   const samples = track.samples;
   if (editorView !== '3d') trackGroup.add(buildSegmentRibbon(samples, editorView));
+  else if (samples.some(s => s.boost))
+    trackGroup.add(buildSegmentRibbon(samples, editorView, s => s.boost && segmentColor(s)));
 
   const railMat = new THREE.MeshStandardMaterial({color: 0x9fb4c8, roughness: 0.35, metalness: 0.7, side: THREE.DoubleSide});
   const tieMat = new THREE.MeshStandardMaterial({color: 0x3a2e22, roughness: 1});
@@ -2200,6 +2324,7 @@ function buildTrack() {
      release, like everything else. */
   if (dragging < 0 && banking < 0 && heightDrag < 0 && gripBank < 0) updateTerrain();
   syncPanel(); syncBuildUI();
+  syncRideWarnings();
   linkedPane?.refresh();
 }
 
@@ -2439,7 +2564,8 @@ function computeOpenTrack(nodes) {
     const climb = nodes[i1].h - nodes[i0].h;
     const override = segmentOverride(nodes[i0].segment);
     const lift = override ? override === 'lift' : !!nodes[i0].lift || climb >= 8;
-    samples.push({pos: p.clone(), tan, up, side, s: dist, lift, bankDeg, brake: override === 'brakes', nodeSeg: i0});
+    samples.push({pos: p.clone(), tan, up, side, s: dist, lift, bankDeg, brake: override === 'brakes', nodeSeg: i0,
+      ...(override === 'booster' && {boost: boosterSpeed(nodes[i0].boosterKmh) / 3.6})});
   }
   return {samples, totalLen: dist, stationS: arcOfPoint(samples, pts[stIdx], stIdx / (N - 1), false, dist), curve};
 }
@@ -2452,6 +2578,7 @@ function buildLoneStation() {
   track = null; hitTube = null;
   prevLiftSeen = false;
   disposeEditGroup(trackGroup);
+  warningRibbon = null;
   disposeEditGroup(handleGroup);
   trackGroup = new THREE.Group(); handleGroup = new THREE.Group();
   if (nodes.length === 1) {
@@ -2480,6 +2607,7 @@ function buildLoneStation() {
   $('dsH').textContent = nodes.length ? nodes[0].h.toFixed(1) + ' m' : '-';
   $('dsN').textContent = String(nodes.length);
   syncBuildUI();
+  syncRideWarnings();
   linkedPane?.refresh();
 }
 
@@ -2741,8 +2869,8 @@ function closeLoop() {
   selected = Math.max(0, nodes.findIndex(n => n.station));
   buildTrack(); commit();
   const td = trackData(nodes, track);
-  if (td.maxDropM < 2 && !track.samples.some(s => s.lift)) {
-    toast('circuit closed - flat as a pancake, so she will crawl round at chain pace. raise a point 8m+ for a gravity coaster.', 5200);
+  if (td.maxDropM < 2 && !track.samples.some(s => s.lift || s.boost)) {
+    toast('circuit closed - flat track can crawl. add a Booster for tire-drive power, or raise a point for a gravity coaster.', 5200);
   } else {
     toast('circuit closed - she is rideable. blue grip on a point banks it. RIDE IT when ready.', 4200);
   }
@@ -2926,6 +3054,7 @@ function setMode(m) {
   $('hint').style.display = m === 'edit' ? '' : 'none';
   $('editorDock').style.display = m === 'edit' ? 'block' : 'none';
   if (handleGroup) handleGroup.visible = m === 'edit';
+  if (warningRibbon) warningRibbon.visible = m === 'edit';
   controls.enabled = m === 'edit';
   trainGroup.visible = m === 'ride';
   if (m === 'edit') { ride = null; camera.up.set(0, 1, 0); if (AC && windGain) windGain.gain.setTargetAtTime(0, AC.currentTime, 0.08); }
@@ -2944,6 +3073,15 @@ $('btnCloseCircuit').addEventListener('click', () => {
   if (mode === 'edit' && canClose()) closeLoop();
 });
 $('btnStarterLoop').addEventListener('click', addStarterLoop);
+$('btnRideWarnings').addEventListener('click', () => {
+  if (!warningResult?.bySpan.size) return;
+  const entries = [...warningResult.bySpan].sort(([a], [b]) => a - b);
+  const [index, issues] = entries[warningCursor++ % entries.length];
+  selected = index;
+  buildTrack();
+  focusSelectedNode();
+  toast('Point ' + (index + 1) + ': ' + [...issues].join(', ') + '.', 4000);
+});
 $('btnView').addEventListener('click', () => { if (mode === 'ride') cycleView(); });
 $('btnEdit').addEventListener('click', () => setMode('edit'));
 $('btnRestart').addEventListener('click', resetLapState);
@@ -3161,6 +3299,9 @@ function syncPanel() {
   els.h.disabled = els.b.disabled = !n;
   els.segment.disabled = !n;
   els.segment.value = n?.segment || 'auto';
+  $('boosterOptions').hidden = n?.segment !== 'booster';
+  $('inpBoosterSpeed').value = boosterSpeed(n?.boosterKmh);
+  $('btnSmooth').disabled = nodes.length < 2;
   els.station.disabled = !n || building;
   $('btnDel').disabled = !n;
   if (els.x) { els.x.disabled = !n; els.z.disabled = !n; }
@@ -3222,7 +3363,21 @@ els.segment.addEventListener('change', () => {
   const override = segmentOverride(els.segment.value);
   if (override) n.segment = override;
   else delete n.segment;
+  if (override === 'booster') n.boosterKmh = boosterSpeed(n.boosterKmh);
+  else delete n.boosterKmh;
   buildTrack(); commit();
+});
+$('inpBoosterSpeed').addEventListener('change', e => {
+  const n = nodes[selected];
+  if (n?.segment !== 'booster') return;
+  const speed = boosterSpeed(e.target.valueAsNumber);
+  if (n.boosterKmh !== speed) { n.boosterKmh = speed; buildTrack(); commit(); }
+  else e.target.value = speed;
+});
+$('btnSmooth').addEventListener('click', () => {
+  if (mode === 'edit' && smoothLocalNodes(nodes, selected, !building)) {
+    buildTrack(); commit();
+  }
 });
 /* Exactly one station belongs to a finished coaster. The station
    checkbox chooses WHERE it goes, not whether the coaster has one.
@@ -3347,7 +3502,7 @@ function refineNodeOnSpline(list, segmentIndex, closed, spline) {
     bank: Math.round(THREE.MathUtils.clamp(bank,-180,180))
   };
   if (originalLift) add.lift = true;
-  if (override) add.segment = override;
+  Object.assign(add, segmentFields(a));
   return {add, originalLift};
 }
 function addNode() {
@@ -3727,10 +3882,9 @@ function arbitrateHandles(hit, capHit, gripHit, e) {
    and rideable the moment it lands. drag it after. */
 function insertClosedNode(sample, x, z) {
   const owner = sample.span ?? sample.nodeSeg;
-  const override = segmentOverride(nodes[owner].segment);
   nodes.splice(owner + 1, 0, {x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10,
     h: Math.round(sample.pos.y * 10) / 10, bank: Math.round(sample.bankDeg),
-    ...(override && {segment: override})});
+    ...segmentFields(nodes[owner])});
   selected = owner + 1;
   buildTrack(); commit();
 }
@@ -4473,7 +4627,7 @@ addEventListener('keydown', e => {
    system owns 3D rebuilding, Undo and autosave. No second WebGL. */
 linkedPane = createLinkedDrafter({
   element: $('linkedPane'), canvas: $('linkedCanvas'),
-  segmentColor,
+  segmentColor, warningColor,
   getState: () => ({nodes,track,selected,building,mode,snap:draftSnap}),
   onSelect(index) {
     if(mode!=='edit'||!nodes[index])return;

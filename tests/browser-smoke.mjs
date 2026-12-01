@@ -262,6 +262,48 @@ try {
     await guide.locator('#btnLapEdit').click();
     console.log('PASS full browser lap: '+preset);
   }
+  await guide.evaluate(()=>{
+    const nodes=[[-58,58],[-58,-58],[58,-58],[58,58]].map(([x,z],i)=>({x,z,h:3,bank:0,station:i===0}));
+    localStorage.setItem('somelimits-autosave-v1',JSON.stringify({name:'Assist workshop',building:false,nodes}));
+  });
+  await guide.reload();
+  await guide.waitForFunction(()=>window.__slBooted);
+  await guide.locator('#btnStartBuild').click();
+  await desktopSegmentPicker.selectOption('booster');
+  const boosterInput=guide.locator('#inpBoosterSpeed');
+  assert.equal(await boosterInput.inputValue(),'25');
+  await boosterInput.fill('32');
+  await boosterInput.press('Tab');
+  assert.equal((await guideState()).nodes[0].boosterKmh,32);
+  const warningButton=guide.locator('#btnRideWarnings');
+  await warningButton.waitFor({state:'visible'});
+  assert.match(await warningButton.textContent(),/^\d+ warnings?$/);
+  assert.equal(await guide.locator('#dsV').textContent(),'32 km/h','the powered estimate includes the Booster');
+  if(screenshots)await guide.screenshot({path:path.join(screenshots,'somelimits-assist-desktop.png')});
+  await guide.locator('#btnAdvanced').click();
+  await guide.locator('[data-editor-view="3d"]').click();
+  if(screenshots)await guide.screenshot({path:path.join(screenshots,'somelimits-assist-3d.png')});
+  await guide.locator('[data-editor-view="top"]').click();
+  await warningButton.click();
+  assert.notEqual(await guide.locator('#nodeIdx').textContent(),'#1 of 4','warning jumps from the Booster to an unpowered span');
+  assert.match(await guide.locator('#toast').textContent(),/minimum-speed crawl/);
+  await guide.locator('#rngH').evaluate(el=>{
+    el.value='15';
+    el.dispatchEvent(new Event('input',{bubbles:true}));
+    el.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  await guide.locator('#rngB').evaluate(el=>{
+    el.value='30';
+    el.dispatchEvent(new Event('input',{bubbles:true}));
+    el.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  const rough=await guideState();
+  await guide.locator('#btnSmooth').click();
+  const eased=await guideState();
+  assert.equal(eased.nodes.filter((n,i)=>n.h!==rough.nodes[i].h && n.bank!==rough.nodes[i].bank).length,3);
+  await guide.locator('#btnUndo').click();
+  assert.deepEqual(await guideState(),rough,'one Undo restores all smoothed nodes and their segment types');
+  console.log('PASS desktop ride assist: adjustable Booster, warning jump, Smooth and one-step Undo');
   assert.deepEqual(guideErrors,[]);
   await guidedDesktop.close();
 
@@ -659,11 +701,28 @@ try {
   }),true,'inspector must not sit under the view dock');
   assert.equal(await phone.locator('#editorDock').isVisible(),false);
   if(screenshots)await phone.screenshot({path:path.join(screenshots,'somelimits-phone-inspector.png'),scale:'css'});
+  await segmentPicker.selectOption('booster');
+  const phoneBoost=phone.locator('#inpBoosterSpeed');
+  await phoneBoost.scrollIntoViewIfNeeded();
+  for (const target of [phoneBoost,phone.locator('#btnSmooth')]) {
+    const box=await target.boundingBox();
+    assert.ok(box.width>=40&&box.height>=40,'new inspector controls have 40px touch targets');
+  }
+  assert.equal(await phoneBoost.inputValue(),'25');
+  if(screenshots)await phone.screenshot({path:path.join(screenshots,'somelimits-assist-phone-inspector.png'),scale:'css'});
   await phone.locator('#btnPanel').tap();
   const closeBox=await phone.locator('#btnCloseCircuit').boundingBox();
   assert.ok(closeBox.width>=40&&closeBox.height>=40);
   if(screenshots)await phone.screenshot({path:path.join(screenshots,'somelimits-phone-closable.png'),scale:'css'});
   await phone.locator('#btnCloseCircuit').tap();
+  const phoneWarning=phone.locator('#btnRideWarnings');
+  await phoneWarning.waitFor({state:'visible'});
+  const warningBox=await phoneWarning.boundingBox();
+  assert.ok(warningBox.width>=40&&warningBox.height>=40);
+  if(screenshots){
+    await phone.waitForFunction(()=>getComputedStyle(document.getElementById('toast')).display==='none');
+    await phone.screenshot({path:path.join(screenshots,'somelimits-assist-phone.png'),scale:'css'});
+  }
   await finishBrowserLap(phone,{touch:true});
   if(screenshots)await phone.screenshot({path:path.join(screenshots,'somelimits-phone-lap.png'),scale:'css'});
   await phone.locator('#btnLapEdit').tap();

@@ -9,8 +9,8 @@ import * as THREE from 'three';
 const html = readFileSync(new URL('../play/index.html', import.meta.url), 'utf8');
 const coreSource = html.match(/\/\* === CORE START === \*\/([\s\S]*?)\/\* === CORE END === \*\//)?.[1];
 assert.ok(coreSource, 'game core markers missing');
-const { PRESETS, computeTrack, sampleAt, createRide, stepRide, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft } =
-  new Function('THREE', coreSource + '\nreturn {PRESETS, computeTrack, sampleAt, createRide, stepRide, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft};')(THREE);
+const { PRESETS, computeTrack, sampleAt, createRide, stepRide, analyzeRide, smoothLocalNodes, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft } =
+  new Function('THREE', coreSource + '\nreturn {PRESETS, computeTrack, sampleAt, createRide, stepRide, analyzeRide, smoothLocalNodes, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft};')(THREE);
 
 // Exact point layout from the Nov 2026 playtest share link, including the 47.5m climb.
 const userNodes = [
@@ -98,6 +98,41 @@ assert.deepEqual(decodeCoaster(encoded).nodes, userNodes.map(n =>
 assert.equal(serializeCoaster('playtest',userNodes.map(n=>({...n,segment:'auto'}))),
   serializeCoaster('playtest',userNodes),'Auto keeps the existing save bytes');
 const typed = (nodes, i, segment) => nodes.map((n,j) => j===i ? {...n,segment} : n);
+const boostFlat = kmh => flatNodes.map(n=>({...n,segment:'booster',boosterKmh:kmh}));
+const defaultBoost = lap(boostFlat(undefined));
+const fasterBoost = lap(boostFlat(36));
+assert.equal(defaultBoost.maxKmh,25,'Booster defaults to 25 km/h on flat track');
+assert.equal(fasterBoost.maxKmh,36,'Booster honors the adjustable speed target');
+assert.ok(fasterBoost.seconds < defaultBoost.seconds && defaultBoost.seconds < flat.seconds,
+  'tire drives make powered flat laps faster than the legacy minimum-speed lap');
+assert.equal(decodeCoaster(encodeCoaster('booster',boostFlat(36))).nodes[0].boosterKmh,36);
+assert.equal(JSON.parse(serializeDraft('booster',boostFlat(400))).nodes[0].boosterKmh,80);
+const warnings = (nodes, track = computeTrack(nodes)) => analyzeRide(track, nodes.length).bySpan;
+for (const [name, nodes] of Object.entries(PRESETS))
+  assert.equal(warnings(nodes,presetLaps[name].track).size,0,name+' preset has no sustained warnings');
+assert.ok(warnings(flatNodes,flat.track).get(1)?.has('long minimum-speed crawl'),
+  'the unpowered flat lap warns on the actual crawling span');
+assert.equal(warnings(boostFlat(25),defaultBoost.track).size,0,'adding power clears the crawl');
+const hairpin = [[8,100],[8,0],...Array.from({length:7},(_,i)=>{
+  const angle = -(i+1)*Math.PI/8;
+  return [8*Math.cos(angle),8*Math.sin(angle)];
+}),[-8,0],[-8,100]].map(([x,z],i)=>({x,z,h:3,bank:0,station:i===0,segment:'booster',boosterKmh:80}));
+assert.ok(warnings(hairpin).get(4)?.has('high lateral G'),'a fast hairpin warns at the high-G span');
+const corner = [
+  {x:0,z:0,h:8,bank:170,station:true,segment:'booster',boosterKmh:36},
+  {x:20,z:0,h:20,bank:-171},
+  {x:20,z:20,h:8,bank:170},
+  {x:0,z:20,h:12,bank:170}
+];
+const smoothed = structuredClone(corner);
+assert.ok(smoothLocalNodes(smoothed,0,false));
+assert.deepEqual(smoothed.map(n=>n.h),[14,14,8,12],'open smoothing uses the original neighboring heights');
+assert.ok(Math.abs(smoothed[0].bank)>=175,'banking smooths across the 180-degree seam');
+assert.deepEqual(smoothed.map(({h,bank,...rest})=>rest),corner.map(({h,bank,...rest})=>rest));
+assert.deepEqual(smoothed.slice(2),corner.slice(2),'open endpoints never wrap');
+assert.ok(smoothLocalNodes(smoothed,0,true));
+assert.notEqual(smoothed[3].h,corner[3].h,'a closed station smooths its preceding neighbor');
+console.log('PASS Booster speeds and round-trip, clean preset warnings, crawl and high-G detection, local smoothing');
 const gentle = [{...userNodes[0],h:3}, {...userNodes[1],h:9}, ...userNodes.slice(2).map(n=>({...n,h:3}))];
 const lifted = lap(typed(gentle,0,'lift'));
 assert.ok(lifted.seconds < lap(gentle).seconds,'Lift must power a climb shorter than 8 m');
