@@ -181,13 +181,37 @@ try {
     const after = await guideState();
     assert.deepEqual(after.nodes.map(({segment,...point})=>point),before.nodes,
       view+' arrow on a focused segment picker must not move track points');
-    await desktopSegmentPicker.press('Enter');
     assert.equal(await desktopSegmentPicker.inputValue(),'lift',view+' arrow selects Lift');
     assert.equal((await guideState()).nodes[0].segment,'lift',view+' keyboard choice is saved');
     await desktopSegmentPicker.selectOption('auto');
     assert.deepEqual(await guideState(),before);
   }
   console.log('PASS TOP and SIDE keyboard segment selection leaves point coordinates unchanged');
+  const beforeShortcuts = await guideState();
+  await desktopSegmentPicker.selectOption('lift');
+  const withLift = await guideState();
+  assert.equal(withLift.nodes[0].segment,'lift');
+  await desktopSegmentPicker.press('Control+z');
+  assert.deepEqual(await guideState(),beforeShortcuts,'Ctrl+Z undoes the segment choice with the picker focused');
+  await desktopSegmentPicker.press('Meta+Shift+z');
+  assert.deepEqual(await guideState(),withLift,'Cmd+Shift+Z redoes the segment choice with the picker focused');
+  await desktopSegmentPicker.press('Meta+z');
+  await desktopSegmentPicker.press('Control+y');
+  assert.deepEqual(await guideState(),withLift,'Ctrl+Y redoes the segment choice with the picker focused');
+  await desktopSegmentPicker.press('Control+s');
+  const quickSave = await guide.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-library-v1')));
+  assert.equal(quickSave[0].nodes[0].segment,'lift','Ctrl+S saves the segment choice to the library');
+  const nameInput = guide.locator('#inpName');
+  const originalName = await nameInput.inputValue();
+  await nameInput.press('End');
+  await guide.keyboard.insertText('!');
+  assert.equal(await nameInput.inputValue(),originalName+'!');
+  await nameInput.press('Control+z');
+  assert.equal(await nameInput.inputValue(),originalName,'text input keeps native undo');
+  assert.deepEqual(await guideState(),withLift,'text undo does not undo a track edit');
+  await desktopSegmentPicker.press('Control+z');
+  assert.deepEqual(await guideState(),beforeShortcuts);
+  console.log('PASS focused segment picker preserves track undo, redo and quick-save; name field keeps native text undo');
   await guide.locator('[data-editor-view="side"]').click();
   const sideView=guide.locator('[data-editor-view="side"]');
   await finishBrowserLap(guide);

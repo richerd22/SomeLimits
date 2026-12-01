@@ -4405,11 +4405,21 @@ $('btnManual').addEventListener('click', () => $('manualScreen').classList.add('
 $('btnManualClose').addEventListener('click', () => $('manualScreen').classList.remove('open'));
 addEventListener('keydown', e => {
   const tag = (e.target.tagName || '').toLowerCase();
+  const textEntry = tag === 'textarea' ||
+    (tag === 'input' && (e.target.type === 'text' || e.target.type === 'number'));
+  if (e.ctrlKey || e.metaKey) {
+    const key = e.key.toLowerCase();
+    if (key === 's') { e.preventDefault(); saveToLibrary(); return; }
+    if (key === 'z' || key === 'y') {
+      if (!textEntry) {
+        e.preventDefault();
+        if (key === 'y' || e.shiftKey) redo(); else undo();
+      }
+      return;
+    }
+  }
   if (tag === 'select') return;
   if (tag === 'input' || tag === 'textarea') { if (e.key === 'Escape') e.target.blur(); return; }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveToLibrary(); return; }
   if (e.key === 'Escape') {
     if (mode === 'ride') setMode('edit');
     document.querySelectorAll('.overlay.open').forEach(o => { if (o.id !== 'titleScreen') o.classList.remove('open'); });
