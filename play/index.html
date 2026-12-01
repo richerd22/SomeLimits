@@ -776,7 +776,8 @@ function computeTrack(nodes) {
     const climb = nodes[i1].h - nodes[i0].h;
     const span = explicitSpans?.[i];
     const override = span === undefined ? undefined : segmentOverride(nodes[span].segment);
-    const lift = override ? override === 'lift' : !!nodes[i0].lift || climb >= 8;
+    const lift = override ? override === 'lift' :
+      !segmentOverride(nodes[i0].segment) && (!!nodes[i0].lift || climb >= 8);
     samples.push({pos: p.clone(), tan, up, side, s: dist, lift, bankDeg, nodeSeg: i0,
       ...(explicitSpans && {span}), ...(override && {override})});
   }

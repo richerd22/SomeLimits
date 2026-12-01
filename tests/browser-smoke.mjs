@@ -173,18 +173,18 @@ try {
   assert.equal((await guideState()).building,false);
   assert.equal(await closeCircuit.isVisible(),false);
   assert.match(await step(),/TEST RIDE/);
-  const segmentPicker = guide.locator('#selSegment');
+  const desktopSegmentPicker = guide.locator('#selSegment');
   for (const view of ['top','side']) {
     await guide.locator(`[data-editor-view="${view}"]`).click();
     const before = await guideState();
-    await segmentPicker.press('ArrowDown');
+    await desktopSegmentPicker.press('ArrowDown');
     const after = await guideState();
     assert.deepEqual(after.nodes.map(({segment,...point})=>point),before.nodes,
       view+' arrow on a focused segment picker must not move track points');
-    await segmentPicker.press('Enter');
-    assert.equal(await segmentPicker.inputValue(),'lift',view+' arrow selects Lift');
+    await desktopSegmentPicker.press('Enter');
+    assert.equal(await desktopSegmentPicker.inputValue(),'lift',view+' arrow selects Lift');
     assert.equal((await guideState()).nodes[0].segment,'lift',view+' keyboard choice is saved');
-    await segmentPicker.selectOption('auto');
+    await desktopSegmentPicker.selectOption('auto');
     assert.deepEqual(await guideState(),before);
   }
   console.log('PASS TOP and SIDE keyboard segment selection leaves point coordinates unchanged');

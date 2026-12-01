@@ -108,6 +108,16 @@ assert.ok(braked.seconds > presetLaps.classic.seconds,'explicit brakes must slow
 assert.ok(braked.track.samples.some(s=>s.override==='brakes' && s.brake && !s.lift));
 const normalClimb = lap(typed(userNodes,1,'normal'));
 assert.ok(normalClimb.seconds > player.seconds,'Normal must suppress automatic lift power');
+assert.ok(normalClimb.track.samples.some(s=>s.nodeSeg===1 && s.span!==1),
+  'uneven layout places part of the legacy lift outside its physical span');
+assert.ok(normalClimb.track.samples.every(s=>!s.lift),
+  'Normal must remove the only automatic lift including its legacy samples outside the physical span');
+const flaggedClimb = typed(userNodes,1,'normal').map((n,i)=>i===1?{...n,lift:true}:n);
+assert.ok(computeTrack(flaggedClimb).samples.every(s=>!s.lift),
+  'an explicit override must also supersede a saved legacy lift flag');
+const explicitClimb = computeTrack(typed(userNodes,1,'lift'));
+assert.ok(explicitClimb.samples.every(s=>s.lift===(s.span===1)),
+  'explicit lift replaces rather than extends the legacy lift zone');
 const normalStation = lap(typed(flatNodes,3,'normal'));
 assert.ok(normalStation.track.samples.filter(s=>s.span===3).every(s=>!s.lift&&!s.brake));
 assert.ok(normalStation.seconds < flat.seconds,'Normal must suppress station approach brakes on that span');
