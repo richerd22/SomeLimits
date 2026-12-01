@@ -304,9 +304,43 @@ try {
   assert.deepEqual(deskErrors,[],'desktop page errors after editing');
   console.log('PASS desktop WebGL: boot, supports, station, height edit, autosave, library, visible blueprint (from '+firstHeight+'m)');
 
+  await p.locator('#btnLibClose').click();
+  const libraryState=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-library-v1')));
+  const coasterName=p.locator('#inpName');
+  await coasterName.fill('Quick-save draft name');
+  await coasterName.press('Control+s');
+  const namedSaves=await libraryState();
+  assert.deepEqual(namedSaves.find(entry=>entry.id===saved[0].id),saved[0],
+    'quick-saving a new name must preserve the original library entry');
+  const namedSave=namedSaves.find(entry=>entry.name==='Quick-save draft name');
+  assert.ok(namedSave,'quick-save commits the name field before saving');
+  await p.locator('#btnAdvanced').click();
+  const coord=p.locator('#inpNodeX');
+  const newX=Number(await coord.inputValue())+1;
+  await coord.fill(String(newX));
+  await coord.press('Meta+s');
+  const movedSave=(await libraryState()).find(entry=>entry.id===namedSave.id);
+  assert.equal(movedSave.nodes[0].x,newX,'quick-save commits the pending coordinate before saving');
+  await p.locator('#btnLibrary').click();
+  const card=p.locator('.libcard').filter({hasText:'Quick-save draft name'});
+  await card.locator('[data-act="rename"]').click();
+  const renameField=p.locator('.libcard .nm input');
+  await renameField.fill('Renamed library copy');
+  await renameField.press('Control+s');
+  const renamedSaves=await libraryState();
+  assert.equal(renamedSaves.find(entry=>entry.id===namedSave.id)?.name,'Renamed library copy',
+    'quick-save commits the pending inline library rename');
+  const quickSavedCurrent=renamedSaves.find(entry=>entry.name==='Quick-save draft name');
+  assert.notEqual(quickSavedCurrent?.id,namedSave.id);
+  assert.deepEqual(quickSavedCurrent?.nodes,movedSave.nodes,'inline rename must not erase the quick-save');
+  assert.deepEqual((await p.locator('.libcard .nm').allTextContents()).sort(),
+    [saved[0].name,'Quick-save draft name','Renamed library copy'].sort(),'open library reflects both writes');
+  await p.locator('#btnLibClose').click();
+  await p.locator('#btnAdvanced').click();
+  console.log('PASS quick-save commits pending name, coordinate and library rename edits without overwriting other saves');
+
   // Browser-level recovery: download a 1-node open draft and import
   // the same real JSON file without accidentally closing the track.
-  await p.locator('#btnLibClose').click();
   await p.locator('#btnNew').click();
   await p.locator('#btnNew').click(); // two-click guard when edits exist
   await p.waitForFunction(() => {

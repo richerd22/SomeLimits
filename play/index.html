@@ -4295,7 +4295,11 @@ function renderLib() {
         if (b.dataset.editing) {
           const inp = div.querySelector('.nm input');
           const nm = inp ? inp.value.trim() : '';
-          if (nm) { entry.name = nm.slice(0, 60); storeLib(lib); }
+          if (nm) {
+            const latest = loadLib();
+            const saved = latest.find(item => item.id === entry.id);
+            if (saved) { saved.name = nm.slice(0, 60); storeLib(latest); }
+          }
           renderLib();
           return;
         }
@@ -4409,7 +4413,17 @@ addEventListener('keydown', e => {
     (tag === 'input' && (e.target.type === 'text' || e.target.type === 'number'));
   if (e.ctrlKey || e.metaKey) {
     const key = e.key.toLowerCase();
-    if (key === 's') { e.preventDefault(); saveToLibrary(); return; }
+    if (key === 's') {
+      e.preventDefault();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+        const rename = tag === 'input' && e.target.closest('.libcard')?.querySelector('[data-act="rename"][data-editing]');
+        if (rename) rename.click();
+        else e.target.blur();
+      }
+      saveToLibrary();
+      if ($('libraryScreen').classList.contains('open')) renderLib();
+      return;
+    }
     if (key === 'z' || key === 'y') {
       if (!textEntry) {
         e.preventDefault();
