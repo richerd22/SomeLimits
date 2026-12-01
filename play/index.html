@@ -678,18 +678,32 @@ function smoothLocalNodes(nodes, selected, closed) {
   const count = nodes.length;
   if (count < 2 || !nodes[selected]) return false;
   const index = i => closed ? (i + count) % count : i;
+  const winding = banks => {
+    let turn = 0;
+    for (let i = 0; i < count - 1; i++) turn += shortestAngleDelta(banks[i], banks[i + 1]);
+    const seam = closed ? shortestAngleDelta(banks[count - 1], banks[0]) :
+      -shortestAngleDelta(banks[0], banks[count - 1]);
+    return Math.round((turn + seam) / 360);
+  };
+  const banks = nodes.map(n => n.bank);
+  const originalWinding = winding(banks);
   const updates = [];
   for (let delta = -1; delta <= 1; delta++) {
     const i = index(selected + delta), n = nodes[i];
     if (!n) continue;
     const a = nodes[index(i - 1)], b = nodes[index(i + 1)];
     const h = Math.round((n.h + ((a ?? b).h + (b ?? a).h) / 2) * 5) / 10;
-    const averageBank = lerpAngleDeg((a ?? b).bank, (b ?? a).bank, 0.5);
-    let bank = Math.round(n.bank + shortestAngleDelta(n.bank, averageBank) / 2);
+    const preceding = a ? -shortestAngleDelta(a.bank, n.bank) : null;
+    const following = b ? shortestAngleDelta(n.bank, b.bank) : null;
+    const bankStep = ((preceding ?? following) + (following ?? preceding)) / 4;
+    let bank = !closed && originalWinding && (!a || !b) ? n.bank : Math.round(n.bank + bankStep);
     if (bank > 180) bank -= 360;
     if (bank < -180) bank += 360;
     if (h !== n.h || bank !== n.bank) updates.push({i, h, bank});
   }
+  const candidateBanks = banks.slice();
+  for (const {i, bank} of updates) candidateBanks[i] = bank;
+  const keepBanks = winding(candidateBanks) !== originalWinding;
   const heights = new Map(updates.map(({i, h}) => [i, h]));
   let keepHeights = false;
   for (let i = 0; i < (closed ? count : count - 1); i++) {
@@ -704,7 +718,7 @@ function smoothLocalNodes(nodes, selected, closed) {
   for (const {i, h, bank} of updates) {
     const n = nodes[i];
     if (!keepHeights && n.h !== h) { n.h = h; changed = true; }
-    if (n.bank !== bank) { n.bank = bank; changed = true; }
+    if (!keepBanks && n.bank !== bank) { n.bank = bank; changed = true; }
   }
   return changed;
 }
