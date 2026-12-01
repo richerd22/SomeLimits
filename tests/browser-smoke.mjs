@@ -262,6 +262,76 @@ try {
     await guide.locator('#btnLapEdit').click();
     console.log('PASS full browser lap: '+preset);
   }
+  await guide.evaluate(()=>{
+    const nodes=[[-58,58],[-58,-58],[58,-58],[58,58]].map(([x,z],i)=>({x,z,h:3,bank:0,station:i===0}));
+    localStorage.setItem('somelimits-autosave-v1',JSON.stringify({name:'Assist workshop',building:false,nodes}));
+  });
+  await guide.reload();
+  await guide.waitForFunction(()=>window.__slBooted);
+  await guide.locator('#btnStartBuild').click();
+  await desktopSegmentPicker.selectOption('booster');
+  const boosterInput=guide.locator('#inpBoosterSpeed');
+  assert.equal(await boosterInput.inputValue(),'25');
+  await boosterInput.fill('32');
+  await boosterInput.press('Tab');
+  assert.equal((await guideState()).nodes[0].boosterKmh,32);
+  const warningButton=guide.locator('#btnRideWarnings');
+  await warningButton.waitFor({state:'visible'});
+  assert.match(await warningButton.textContent(),/^\d+ warnings?$/);
+  assert.equal(await guide.locator('#dsV').textContent(),'32 km/h','the powered estimate includes the Booster');
+  if(screenshots)await guide.screenshot({path:path.join(screenshots,'somelimits-assist-desktop.png')});
+  await guide.locator('#btnAdvanced').click();
+  await guide.locator('[data-editor-view="3d"]').click();
+  if(screenshots)await guide.screenshot({path:path.join(screenshots,'somelimits-assist-3d.png')});
+  await guide.locator('[data-editor-view="top"]').click();
+  await warningButton.click();
+  assert.notEqual(await guide.locator('#nodeIdx').textContent(),'#1 of 4','warning jumps from the Booster to an unpowered span');
+  assert.match(await guide.locator('#toast').textContent(),/minimum-speed crawl/);
+  await guide.locator('#rngH').evaluate(el=>{
+    el.value='15';
+    el.dispatchEvent(new Event('input',{bubbles:true}));
+    el.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  await guide.locator('#rngB').evaluate(el=>{
+    el.value='30';
+    el.dispatchEvent(new Event('input',{bubbles:true}));
+    el.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  const rough=await guideState();
+  await guide.locator('#btnSmooth').click();
+  const eased=await guideState();
+  assert.equal(eased.nodes.filter((n,i)=>n.h!==rough.nodes[i].h && n.bank!==rough.nodes[i].bank).length,3);
+  await guide.locator('#btnUndo').click();
+  assert.deepEqual(await guideState(),rough,'one Undo restores all smoothed nodes and their segment types');
+  console.log('PASS desktop ride assist: adjustable Booster, warning jump, Smooth and one-step Undo');
+  await guide.evaluate(()=>{
+    const nodes=[3,15].map((h,i)=>({x:0,z:0,h,bank:i*60,station:i===0}));
+    localStorage.setItem('somelimits-autosave-v1',JSON.stringify({name:'Vertical draft',building:true,nodes}));
+  });
+  await guide.reload();
+  await guide.waitForFunction(()=>window.__slBooted);
+  await guide.locator('#btnStartBuild').click();
+  const stacked=await guideState();
+  await guide.locator('#btnSmooth').click();
+  assert.deepEqual((await guideState()).nodes.map(n=>n.h),[3,15]);
+  assert.deepEqual((await guideState()).nodes.map(n=>n.bank),[30,30]);
+  assert.equal(await guide.locator('#dsLen').textContent(),'12 m');
+  await guide.locator('#btnUndo').click();
+  assert.deepEqual(await guideState(),stacked);
+  console.log('PASS stacked vertical draft stays drawable and smoothing can be undone');
+  await guide.evaluate(()=>{
+    const nodes=[[-110,110],[-110,-110],[110,-110],[110,110]].map(([x,z],i)=>({x,z,h:3,bank:0,station:i===0,
+      ...(i===2&&{segment:'booster',boosterKmh:36})}));
+    localStorage.setItem('somelimits-autosave-v1',JSON.stringify({name:'Late Booster',building:false,nodes}));
+  });
+  await guide.reload();
+  await guide.waitForFunction(()=>window.__slBooted);
+  await guide.locator('#btnStartBuild').click();
+  await guide.locator('#rideAnalysisStatus').waitFor({state:'visible'});
+  assert.match(await guide.locator('#rideAnalysisStatus').textContent(),/Lap too slow to analyze fully/);
+  assert.match(await warningButton.textContent(),/\(partial\)/);
+  assert.equal(await guide.locator('#dsV').textContent(),'—');
+  console.log('PASS long-lap preview marks warnings partial and withholds the unchecked Booster speed');
   assert.deepEqual(guideErrors,[]);
   await guidedDesktop.close();
 
@@ -650,6 +720,19 @@ try {
   assert.equal(afterDrag.nodes.length,4,'drag must not place new track');
   assert.notDeepEqual(afterDrag.nodes[3],beforeDrag.nodes[3],'touch drag moves the last node');
   await phone.locator('#btnPanel').tap();
+  assert.equal(await phone.locator('#btnAdvanced').getAttribute('aria-expanded'),'false');
+  const nodeIndex=phone.locator('#nodeIdx');
+  const selected=(await nodeIndex.textContent()).trim();
+  for (const id of ['btnPrevNode','btnNextNode']) {
+    const target=phone.locator('#'+id);
+    await target.scrollIntoViewIfNeeded();
+    const box=await target.boundingBox();
+    assert.ok(box.width>=40&&box.height>=40,'node navigation has 40px touch targets');
+    await target.tap();
+    assert.equal((await nodeIndex.textContent()).trim()===selected,id==='btnNextNode');
+  }
+  if(screenshots)await phone.screenshot({path:path.join(screenshots,'somelimits-phone-node-navigation.png'),scale:'css'});
+  console.log('PASS phone Simple Inspector: prev and next select nodes by touch');
   const segmentPicker=phone.locator('#selSegment');
   await segmentPicker.scrollIntoViewIfNeeded();
   const segBox=await segmentPicker.boundingBox();
@@ -659,11 +742,28 @@ try {
   }),true,'inspector must not sit under the view dock');
   assert.equal(await phone.locator('#editorDock').isVisible(),false);
   if(screenshots)await phone.screenshot({path:path.join(screenshots,'somelimits-phone-inspector.png'),scale:'css'});
+  await segmentPicker.selectOption('booster');
+  const phoneBoost=phone.locator('#inpBoosterSpeed');
+  await phoneBoost.scrollIntoViewIfNeeded();
+  for (const target of [phoneBoost,phone.locator('#btnSmooth')]) {
+    const box=await target.boundingBox();
+    assert.ok(box.width>=40&&box.height>=40,'new inspector controls have 40px touch targets');
+  }
+  assert.equal(await phoneBoost.inputValue(),'25');
+  if(screenshots)await phone.screenshot({path:path.join(screenshots,'somelimits-assist-phone-inspector.png'),scale:'css'});
   await phone.locator('#btnPanel').tap();
   const closeBox=await phone.locator('#btnCloseCircuit').boundingBox();
   assert.ok(closeBox.width>=40&&closeBox.height>=40);
   if(screenshots)await phone.screenshot({path:path.join(screenshots,'somelimits-phone-closable.png'),scale:'css'});
   await phone.locator('#btnCloseCircuit').tap();
+  const phoneWarning=phone.locator('#btnRideWarnings');
+  await phoneWarning.waitFor({state:'visible'});
+  const warningBox=await phoneWarning.boundingBox();
+  assert.ok(warningBox.width>=40&&warningBox.height>=40);
+  if(screenshots){
+    await phone.waitForFunction(()=>getComputedStyle(document.getElementById('toast')).display==='none');
+    await phone.screenshot({path:path.join(screenshots,'somelimits-assist-phone.png'),scale:'css'});
+  }
   await finishBrowserLap(phone,{touch:true});
   if(screenshots)await phone.screenshot({path:path.join(screenshots,'somelimits-phone-lap.png'),scale:'css'});
   await phone.locator('#btnLapEdit').tap();
