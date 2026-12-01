@@ -141,7 +141,8 @@ assert.deepEqual(smoothed.slice(2),corner.slice(2),'open endpoints never wrap');
 for (const lastBank of [165,175]) {
   const draft = [0,-20,55,lastBank].map((bank,i)=>({x:i*10,z:0,h:3,bank}));
   assert.ok(smoothLocalNodes(draft,0,false),'the far end of an open draft does not block local banking');
-  assert.deepEqual(draft.map(n=>n.bank),[-10,4,55,lastBank]);
+  assert.ok(draft[0].bank<0 && draft[1].bank>-20,'smoothing still moves both local banks toward their neighbors');
+  assert.deepEqual(draft.slice(2).map(n=>n.bank),[55,lastBank]);
 }
 assert.ok(smoothLocalNodes(smoothed,0,true));
 assert.notEqual(smoothed[3].h,corner[3].h,'a closed station smooths its preceding neighbor');
@@ -165,6 +166,19 @@ smoothLocalNodes(closedRoll,0,true);
 const turn = closedRoll.map((n,i)=>((closedRoll[(i+1)%closedRoll.length].bank-n.bank+540)%360)-180);
 assert.ok(turn.every(delta=>delta>=0),'smoothing a corkscrew across the station seam does not reverse banking');
 assert.equal(turn.reduce((sum,delta)=>sum+delta,0),360,'closed smoothing preserves a full turn across the seam');
+const bankTurn = (a,b) => ((b-a+540)%360)-180;
+for (const [banks, minimum] of [[[0,120,-120,0,-30],360],[[0,90,180,150],180]]) {
+  for (const direction of [-1,1]) {
+    const draft = banks.map((bank,i)=>({x:i*10,z:0,h:3,bank:bank*direction}));
+    const original = draft.slice(1).map((n,i)=>bankTurn(draft[i].bank,n.bank));
+    smoothLocalNodes(draft,0,false);
+    const deltas = draft.slice(1).map((n,i)=>bankTurn(draft[i].bank,n.bank));
+    assert.ok(deltas.every((delta,i)=>delta*original[i]>=0),'no physical draft span reverses its banking');
+    assert.ok(deltas.slice(0,-1).reduce((sum,delta)=>sum+delta,0)*direction>=minimum,
+      'a later bank-back does not hide a completed half or full roll');
+  }
+}
+console.log('PASS Smooth preserves local half and full rolls even when the draft banks back');
 console.log('PASS Booster speeds and round-trip, clean preset warnings, crawl and high-G detection, local smoothing');
 const gentle = [{...userNodes[0],h:3}, {...userNodes[1],h:9}, ...userNodes.slice(2).map(n=>({...n,h:3}))];
 const lifted = lap(typed(gentle,0,'lift'));

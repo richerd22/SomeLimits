@@ -679,34 +679,49 @@ function smoothLocalNodes(nodes, selected, closed) {
   const count = nodes.length;
   if (count < 2 || !nodes[selected]) return false;
   const index = i => closed ? (i + count) % count : i;
-  const totalBankTurn = banks => {
-    let turn = 0;
-    for (let i = 0; i < count - 1; i++) turn += shortestAngleDelta(banks[i], banks[i + 1]);
-    return closed ? turn + shortestAngleDelta(banks[count - 1], banks[0]) : turn;
-  };
-  const banks = nodes.map(n => n.bank);
-  const originalTurn = totalBankTurn(banks);
-  const keepOpenEnds = !closed && Math.abs(originalTurn) >= 360;
+  const bankSpans = Array.from({length: closed ? count : count - 1}, (_, i) =>
+    shortestAngleDelta(nodes[i].bank, nodes[index(i + 1)].bank));
+  const rolls = [];
+  for (const [i, turn] of bankSpans.entries()) {
+    if (!turn) continue;
+    const roll = rolls.at(-1);
+    if (roll && Math.sign(roll.turn) === Math.sign(turn)) {
+      roll.end = index(i + 1);
+      roll.turn += turn;
+    } else rolls.push({start: i, end: index(i + 1), turn});
+  }
+  if (closed && rolls.length > 1 && Math.sign(rolls[0].turn) === Math.sign(rolls.at(-1).turn)) {
+    const last = rolls.pop();
+    rolls[0].start = last.start;
+    rolls[0].turn += last.turn;
+  }
+  const completeTurns = rolls.filter(({turn}) => Math.abs(turn) >= 180).map(roll => ({
+    ...roll, minimum: Math.max(180, Math.floor(Math.abs(roll.turn) / 360) * 360)
+  }));
+  const anchors = new Set(completeTurns.filter(({turn, minimum}) => Math.abs(turn) === minimum)
+    .flatMap(({start, end}) => start === end ? [] : [start, end]));
   const updates = [];
   for (let delta = -1; delta <= 1; delta++) {
     const i = index(selected + delta), n = nodes[i];
     if (!n) continue;
     const a = nodes[index(i - 1)], b = nodes[index(i + 1)];
     const h = Math.round((n.h + ((a ?? b).h + (b ?? a).h) / 2) * 5) / 10;
-    const preceding = a ? -shortestAngleDelta(a.bank, n.bank) : null;
-    const following = b ? shortestAngleDelta(n.bank, b.bank) : null;
+    const preceding = a ? -bankSpans[index(i - 1)] : null;
+    const following = b ? bankSpans[i] : null;
     const bankStep = ((preceding ?? following) + (following ?? preceding)) / 4;
-    let bank = keepOpenEnds && (!a || !b) ? n.bank : Math.round(n.bank + bankStep);
-    if (bank > 180) bank -= 360;
-    if (bank < -180) bank += 360;
-    if (h !== n.h || bank !== n.bank) updates.push({i, h, bank});
+    updates.push({i, h, bankStep: anchors.has(i) ? 0 : bankStep});
   }
-  const candidateBanks = banks.slice();
-  for (const {i, bank} of updates) candidateBanks[i] = bank;
-  const expectedTurn = closed ? originalTurn : originalTurn +
-    shortestAngleDelta(banks[count - 1], candidateBanks[count - 1]) -
-    shortestAngleDelta(banks[0], candidateBanks[0]);
-  const keepBanks = Math.abs(totalBankTurn(candidateBanks) - expectedTurn) > 180;
+  const bankMoves = new Float64Array(count);
+  for (let scale = 1; scale >= 1 / 128; scale /= 2) {
+    for (const {i, bankStep} of updates) bankMoves[i] = Math.round(bankStep * scale);
+    const preservesSpans = bankSpans.every((turn, i) => {
+      const next = turn + bankMoves[index(i + 1)] - bankMoves[i];
+      return next >= -180 && next < 180 && turn * next >= 0;
+    });
+    if (preservesSpans && completeTurns.every(({start, end, turn, minimum}) =>
+      Math.sign(turn) * (turn + bankMoves[end] - bankMoves[start]) >= minimum)) break;
+    bankMoves.fill(0);
+  }
   const heights = new Map(updates.map(({i, h}) => [i, h]));
   let keepHeights = false;
   for (let i = 0; i < (closed ? count : count - 1); i++) {
@@ -718,10 +733,14 @@ function smoothLocalNodes(nodes, selected, closed) {
     }
   }
   let changed = false;
-  for (const {i, h, bank} of updates) {
+  for (const {i, h} of updates) {
     const n = nodes[i];
     if (!keepHeights && n.h !== h) { n.h = h; changed = true; }
-    if (!keepBanks && n.bank !== bank) { n.bank = bank; changed = true; }
+    if (bankMoves[i]) {
+      const bank = n.bank + bankMoves[i];
+      n.bank = bank > 180 ? bank - 360 : bank < -180 ? bank + 360 : bank;
+      changed = true;
+    }
   }
   return changed;
 }
