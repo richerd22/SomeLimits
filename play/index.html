@@ -679,15 +679,14 @@ function smoothLocalNodes(nodes, selected, closed) {
   const count = nodes.length;
   if (count < 2 || !nodes[selected]) return false;
   const index = i => closed ? (i + count) % count : i;
-  const winding = banks => {
+  const totalBankTurn = banks => {
     let turn = 0;
     for (let i = 0; i < count - 1; i++) turn += shortestAngleDelta(banks[i], banks[i + 1]);
-    const seam = closed ? shortestAngleDelta(banks[count - 1], banks[0]) :
-      -shortestAngleDelta(banks[0], banks[count - 1]);
-    return Math.round((turn + seam) / 360);
+    return closed ? turn + shortestAngleDelta(banks[count - 1], banks[0]) : turn;
   };
   const banks = nodes.map(n => n.bank);
-  const originalWinding = winding(banks);
+  const originalTurn = totalBankTurn(banks);
+  const keepOpenEnds = !closed && Math.abs(originalTurn) >= 360;
   const updates = [];
   for (let delta = -1; delta <= 1; delta++) {
     const i = index(selected + delta), n = nodes[i];
@@ -697,14 +696,17 @@ function smoothLocalNodes(nodes, selected, closed) {
     const preceding = a ? -shortestAngleDelta(a.bank, n.bank) : null;
     const following = b ? shortestAngleDelta(n.bank, b.bank) : null;
     const bankStep = ((preceding ?? following) + (following ?? preceding)) / 4;
-    let bank = !closed && originalWinding && (!a || !b) ? n.bank : Math.round(n.bank + bankStep);
+    let bank = keepOpenEnds && (!a || !b) ? n.bank : Math.round(n.bank + bankStep);
     if (bank > 180) bank -= 360;
     if (bank < -180) bank += 360;
     if (h !== n.h || bank !== n.bank) updates.push({i, h, bank});
   }
   const candidateBanks = banks.slice();
   for (const {i, bank} of updates) candidateBanks[i] = bank;
-  const keepBanks = winding(candidateBanks) !== originalWinding;
+  const expectedTurn = closed ? originalTurn : originalTurn +
+    shortestAngleDelta(banks[count - 1], candidateBanks[count - 1]) -
+    shortestAngleDelta(banks[0], candidateBanks[0]);
+  const keepBanks = Math.abs(totalBankTurn(candidateBanks) - expectedTurn) > 180;
   const heights = new Map(updates.map(({i, h}) => [i, h]));
   let keepHeights = false;
   for (let i = 0; i < (closed ? count : count - 1); i++) {

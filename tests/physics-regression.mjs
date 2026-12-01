@@ -138,6 +138,11 @@ assert.deepEqual(smoothed.map(n=>n.h),[14,14,8,12],'open smoothing uses the orig
 assert.ok(Math.abs(smoothed[0].bank)>=175,'banking smooths across the 180-degree seam');
 assert.deepEqual(smoothed.map(({h,bank,...rest})=>rest),corner.map(({h,bank,...rest})=>rest));
 assert.deepEqual(smoothed.slice(2),corner.slice(2),'open endpoints never wrap');
+for (const lastBank of [165,175]) {
+  const draft = [0,-20,55,lastBank].map((bank,i)=>({x:i*10,z:0,h:3,bank}));
+  assert.ok(smoothLocalNodes(draft,0,false),'the far end of an open draft does not block local banking');
+  assert.deepEqual(draft.map(n=>n.bank),[-10,4,55,lastBank]);
+}
 assert.ok(smoothLocalNodes(smoothed,0,true));
 assert.notEqual(smoothed[3].h,corner[3].h,'a closed station smooths its preceding neighbor');
 const stack = [3,15].map((h,i)=>({x:0,z:0,h,bank:i*60}));
