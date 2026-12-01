@@ -65,7 +65,7 @@ Round 41 adds precise **−T / +T** buttons beside the primary tangent control. 
 - A complete closed-circuit coaster, end to end: station, lift hill, drops, banked turns, inversions if you build them, brake run back to the station.
 - Building is just placing points and dragging things:
   - Banking lives on the point itself (drag the blue grip around it, shift-drag, or a slider), with a local blend. No roll-node objects. On mobile, the grip adapts to zoom so it remains visually grab-able from a full-coaster view.
-  - Any climb of 8 m or more between points gets a chain lift automatically, drawn on the track as a bright strip. Brakes are automatic before the station.
+  - Select a point and set **Track after this point** to Auto, Lift, Brakes, or Normal. Auto adds a chain on climbs of 8 m or more and brakes before the station. TOP/SIDE show the active sections: blue for normal track, lime for lift, and orange for brakes.
   - TOP keeps the last point's height when drawing; SIDE sets the height where you click. Advanced opens FRONT (also sets height), 3D (ground clicks on a draft place points at 3 m), and precision controls.
   - Each dragged point stays where you leave it. Neighbouring control points and banking are never silently rewritten on release; the spline handles smooth track transitions between your points.
 - The build guide leads from placing the station to closing the circuit and riding. From a blank plot you can also add an editable Starter loop and undo it in one step.

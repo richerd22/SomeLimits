@@ -13,7 +13,7 @@ This is the preset path - a complete circuit first, pulled apart second. For the
 3. You can also use the height slider. In **Advanced → 3D**, use the orange height cap for the same adjustment.
 4. Bank that node with the banking slider, or drag the blue banking grip in 3D. Banking runs from -180 to 180 degrees. Bank into turns to reduce sideways forces.
 5. Let go. The point stays exactly where you left it. Its neighbours and their banking values do not change behind your back. The spline between points is the smooth part.
-6. Want a lift? Just make a climb of 8 m or more between two nodes - the chain lift grows by itself, drawn as a bright strip on the track. (A checkbox on the node can force a chain onto a shorter climb; it is an override, not the way.) Your first hill cannot stall because you missed a menu.
+6. Want a lift? Make a climb of 8 m or more between two nodes, or select the first point and set **Track after this point** to **Lift**. The chain shows up in lime in TOP and SIDE.
 7. Press RIDE IT, or press R. You start at the station.
 
 If that took more than five minutes, try a preset instead and pull it apart: Classic Circuit, Oval Cruiser, Get Wild, or Looper. All four are rideable as loaded - Looper has a real vertical loop in it, built the same way you would build one.
@@ -84,10 +84,10 @@ On small screens the panels stack. It still works, it is just taller.
 - Past 90 on a tight, high section is how you get an inversion. See the FAQ - there is no loop button.
 - Banking interpolates smoothly between nodes, with shortest-path wrapping, so a roll keeps rolling the same way instead of snapping back through zero. Set the ends, the middle behaves.
 
-### Lifts
+### Track after this point
 
-- A flagged lift node gives you a chain lift from that node.
-- Any climb of 8 m or more between two nodes gets a chain lift automatically, flagged or not.
+- Select a point to change the section leaving it. **Auto** is the default on new and existing tracks: it adds a chain to climbs of 8 m or more, honors any lift flag in an older save, and adds brakes before the station.
+- **Lift** adds a chain, **Brakes** slow the train, and **Normal** adds neither, even on an automatic climb or the approach to the station. TOP and SIDE show normal track in blue, lift in lime, and brakes in orange.
 - On a climbing lift segment the chain holds the train at 7.0 m/s (25 km/h). It only engages uphill, so a long flat lead-in before the lift can be slow.
 - One big lift at the start is the classic shape: up slow, down fast, spend the height for the rest of the lap.
 
@@ -175,7 +175,7 @@ No. You are the menu. A vertical loop is points stacked in a circle over the sam
 In your browser, nowhere else. localStorage, on that device. No sync, no cloud, no account. Export JSON for anything you would be sad to lose.
 
 **Why did my train get a lift I did not ask for?**
-Because the climb between two nodes is 8 m or more. Auto-lift. It stops first coasters stalling on their first hill. Lower the climb below 8 m if you truly do not want it.
+Because the climb between two nodes is 8 m or more. To keep the hill without a chain, select the first point and set **Track after this point** to **Normal**.
 
 **Will a drag move my other points?**
 No. A plan drag changes only the grabbed point's ground position. Its neighbours, their heights and their banking stay where you left them. The rendered curve follows the nodes.

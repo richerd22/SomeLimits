@@ -9,8 +9,8 @@ import * as THREE from 'three';
 const html = readFileSync(new URL('../play/index.html', import.meta.url), 'utf8');
 const coreSource = html.match(/\/\* === CORE START === \*\/([\s\S]*?)\/\* === CORE END === \*\//)?.[1];
 assert.ok(coreSource, 'game core markers missing');
-const { PRESETS, computeTrack, sampleAt, createRide, stepRide, encodeCoaster, decodeCoaster } =
-  new Function('THREE', coreSource + '\nreturn {PRESETS, computeTrack, sampleAt, createRide, stepRide, encodeCoaster, decodeCoaster};')(THREE);
+const { PRESETS, computeTrack, sampleAt, createRide, stepRide, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft } =
+  new Function('THREE', coreSource + '\nreturn {PRESETS, computeTrack, sampleAt, createRide, stepRide, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft};')(THREE);
 
 // Exact point layout from the Nov 2026 playtest share link, including the 47.5m climb.
 const userNodes = [
@@ -95,5 +95,25 @@ assert.equal(computeTrack(overrideFlat).poweredFlat, undefined,
 const encoded = encodeCoaster('playtest', userNodes);
 assert.deepEqual(decodeCoaster(encoded).nodes, userNodes.map(n =>
   ({x:n.x,z:n.z,h:n.h,bank:n.bank,lift:!!n.lift,station:!!n.station})));
+assert.equal(serializeCoaster('playtest',userNodes.map(n=>({...n,segment:'auto'}))),
+  serializeCoaster('playtest',userNodes),'Auto keeps the existing save bytes');
+const typed = (nodes, i, segment) => nodes.map((n,j) => j===i ? {...n,segment} : n);
+const gentle = [{...userNodes[0],h:3}, {...userNodes[1],h:9}, ...userNodes.slice(2).map(n=>({...n,h:3}))];
+const lifted = lap(typed(gentle,0,'lift'));
+assert.ok(lifted.seconds < lap(gentle).seconds,'Lift must power a climb shorter than 8 m');
+assert.ok(lifted.track.samples.every(s=>s.lift===(s.span===0)),'Lift follows the true outgoing span on unequal track');
+const brakedNodes = typed(PRESETS.classic,2,'brakes');
+const braked = lap(brakedNodes);
+assert.ok(braked.seconds > presetLaps.classic.seconds,'explicit brakes must slow the train away from the station');
+assert.ok(braked.track.samples.some(s=>s.override==='brakes' && s.brake && !s.lift));
+const normalClimb = lap(typed(userNodes,1,'normal'));
+assert.ok(normalClimb.seconds > player.seconds,'Normal must suppress automatic lift power');
+const normalStation = lap(typed(flatNodes,3,'normal'));
+assert.ok(normalStation.track.samples.filter(s=>s.span===3).every(s=>!s.lift&&!s.brake));
+assert.ok(normalStation.seconds < flat.seconds,'Normal must suppress station approach brakes on that span');
+assert.equal(decodeCoaster(encodeCoaster('brakes',brakedNodes)).nodes[2].segment,'brakes');
+assert.equal(JSON.parse(serializeDraft('brakes',brakedNodes)).nodes[2].segment,'brakes');
+assert.equal(JSON.parse(serializeCoaster('legacy',overrideFlat)).nodes[1].lift,true);
+console.log('PASS explicit outgoing spans: lift, brakes, Normal, legacy Auto bytes, and draft/share round-trip');
 console.log('PASS: all four preset time+speed fingerprints, custom 47.5m hill, flat crawl, lift/crest, share round-trip');
 console.log('Playtest lift:', player.firstLift.toFixed(2)+'s, crest:',player.crest.toFixed(2)+'s');

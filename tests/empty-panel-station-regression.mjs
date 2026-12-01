@@ -64,7 +64,7 @@ const panelSrc=script.slice(panelStart,panelEnd);
 function el(){return {disabled:false,checked:true,value:44,textContent:'previous coaster'};}
 function runPanel(panelNodes) {
  const els={name:el(),idx:el(),h:el(),b:el(),hVal:el(),bVal:el(),
-            lift:el(),station:el(),seg:el()};
+            segment:el(),station:el(),seg:el()};
  const del=el();let continued=0;
  const select=0, building=true, trackName='new coaster';
  const $=id=>{
@@ -86,9 +86,9 @@ assert.equal(empty.els.hVal.textContent,'-');
 assert.equal(empty.els.bVal.textContent,'-');
 assert.equal(Number(empty.els.h.value),3);
 assert.equal(Number(empty.els.b.value),0);
-assert.equal(empty.els.lift.checked,false);
+assert.equal(empty.els.segment.value,'auto');
 assert.equal(empty.els.station.checked,false);
-for(const key of ['h','b','lift','station'])assert.equal(empty.els[key].disabled,true,key+' must be disabled with no node');
+for(const key of ['h','b','segment','station'])assert.equal(empty.els[key].disabled,true,key+' must be disabled with no node');
 assert.equal(empty.del.disabled,true);
 assert.equal(empty.continued,1);
 const lone=runPanel([{x:-30,z:60,h:27.5,bank:-70,station:true,lift:false}]);
@@ -97,7 +97,8 @@ assert.equal(lone.els.bVal.textContent,'-70 deg');
 assert.equal(lone.els.idx.textContent,'#1 of 1');
 assert.equal(lone.els.h.disabled,false);
 assert.equal(lone.els.b.disabled,false);
-assert.equal(lone.els.lift.disabled,false);
+assert.equal(lone.els.segment.disabled,false);
+assert.equal(lone.els.segment.value,'auto','old saves default to Auto');
 assert.equal(lone.els.station.disabled,true,'building station role remains locked');
 assert.equal(lone.els.station.checked,true);
 assert.equal(lone.del.disabled,false);
