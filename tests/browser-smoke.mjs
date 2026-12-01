@@ -304,6 +304,21 @@ try {
   await guide.locator('#btnUndo').click();
   assert.deepEqual(await guideState(),rough,'one Undo restores all smoothed nodes and their segment types');
   console.log('PASS desktop ride assist: adjustable Booster, warning jump, Smooth and one-step Undo');
+  await guide.evaluate(()=>{
+    const nodes=[3,15].map((h,i)=>({x:0,z:0,h,bank:i*60,station:i===0}));
+    localStorage.setItem('somelimits-autosave-v1',JSON.stringify({name:'Vertical draft',building:true,nodes}));
+  });
+  await guide.reload();
+  await guide.waitForFunction(()=>window.__slBooted);
+  await guide.locator('#btnStartBuild').click();
+  const stacked=await guideState();
+  await guide.locator('#btnSmooth').click();
+  assert.deepEqual((await guideState()).nodes.map(n=>n.h),[3,15]);
+  assert.deepEqual((await guideState()).nodes.map(n=>n.bank),[30,30]);
+  assert.equal(await guide.locator('#dsLen').textContent(),'12 m');
+  await guide.locator('#btnUndo').click();
+  assert.deepEqual(await guideState(),stacked);
+  console.log('PASS stacked vertical draft stays drawable and smoothing can be undone');
   assert.deepEqual(guideErrors,[]);
   await guidedDesktop.close();
 

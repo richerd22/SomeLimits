@@ -688,10 +688,25 @@ function smoothLocalNodes(nodes, selected, closed) {
     let bank = Math.round(n.bank + shortestAngleDelta(n.bank, averageBank) / 2);
     if (bank > 180) bank -= 360;
     if (bank < -180) bank += 360;
-    if (h !== n.h || bank !== n.bank) updates.push({n, h, bank});
+    if (h !== n.h || bank !== n.bank) updates.push({i, h, bank});
   }
-  for (const {n, h, bank} of updates) { n.h = h; n.bank = bank; }
-  return updates.length > 0;
+  const heights = new Map(updates.map(({i, h}) => [i, h]));
+  let keepHeights = false;
+  for (let i = 0; i < (closed ? count : count - 1); i++) {
+    const j = index(i + 1), a = nodes[i], b = nodes[j];
+    if (a.x === b.x && a.z === b.z && a.h !== b.h &&
+        (heights.get(i) ?? a.h) === (heights.get(j) ?? b.h)) {
+      keepHeights = true;
+      break;
+    }
+  }
+  let changed = false;
+  for (const {i, h, bank} of updates) {
+    const n = nodes[i];
+    if (!keepHeights && n.h !== h) { n.h = h; changed = true; }
+    if (n.bank !== bank) { n.bank = bank; changed = true; }
+  }
+  return changed;
 }
 
 // banking at fractional node position f (0..nodes.length), cosine-eased
@@ -843,8 +858,9 @@ function computeTrack(nodes) {
 
 function sampleAt(track, s) {
   const total = track.totalLen;
-  s = ((s % total) + total) % total;
-  const f = s / total * SAMPLES;
+  const hasArc = total > 0 && Number.isFinite(total);
+  s = hasArc && Number.isFinite(s) ? ((s % total) + total) % total : 0;
+  const f = hasArc ? s / total * SAMPLES : 0;
   const i = Math.floor(f) % SAMPLES, j = (i + 1) % SAMPLES, t = f - Math.floor(f);
   const A = track.samples[i], B = track.samples[j];
   return {
@@ -3210,12 +3226,13 @@ let history = [], hIndex = -1;
    share link, NL2 CSV and JSON export document schemas stay untouched.
    Otherwise undoing then redoing a DROP leaves the selection on the
    penultimate point and the next arrow edits the wrong control node. */
-function snapshot() { return {name: trackName, nodes: structuredClone(nodes), building, selected}; }
-function commit() {
+function snapshot(nextNodes) { return {name: trackName, nodes: structuredClone(nextNodes), building, selected}; }
+function commit(nextNodes = nodes) {
   history = history.slice(0, hIndex + 1);
-  history.push(snapshot());
+  history.push(snapshot(nextNodes));
   if (history.length > 100) history.shift();
   hIndex = history.length - 1;
+  nodes = nextNodes;
   syncHistoryButtons();
   autosave();
 }
@@ -3375,9 +3392,11 @@ $('inpBoosterSpeed').addEventListener('change', e => {
   else e.target.value = speed;
 });
 $('btnSmooth').addEventListener('click', () => {
-  if (mode === 'edit' && smoothLocalNodes(nodes, selected, !building)) {
-    buildTrack(); commit();
-  }
+  if (mode !== 'edit') return;
+  const next = structuredClone(nodes);
+  if (!smoothLocalNodes(next, selected, !building)) return;
+  commit(next);
+  buildTrack();
 });
 /* Exactly one station belongs to a finished coaster. The station
    checkbox chooses WHERE it goes, not whether the coaster has one.

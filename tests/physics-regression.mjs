@@ -132,6 +132,13 @@ assert.deepEqual(smoothed.map(({h,bank,...rest})=>rest),corner.map(({h,bank,...r
 assert.deepEqual(smoothed.slice(2),corner.slice(2),'open endpoints never wrap');
 assert.ok(smoothLocalNodes(smoothed,0,true));
 assert.notEqual(smoothed[3].h,corner[3].h,'a closed station smooths its preceding neighbor');
+const stack = [3,15].map((h,i)=>({x:0,z:0,h,bank:i*60}));
+assert.ok(smoothLocalNodes(stack,0,false),'banking can still be smoothed on stacked points');
+assert.deepEqual(stack.map(n=>n.h),[3,15],'smoothing must not collapse a vertical span');
+assert.deepEqual(stack.map(n=>n.bank),[30,30]);
+const zeroArc = computeTrack(flatNodes.map(n=>({...n,x:0,z:0})));
+assert.equal(zeroArc.totalLen,0);
+assert.deepEqual(sampleAt(zeroArc,0).pos,zeroArc.samples[0].pos,'sampling a zero-length arc returns the first sample');
 console.log('PASS Booster speeds and round-trip, clean preset warnings, crawl and high-G detection, local smoothing');
 const gentle = [{...userNodes[0],h:3}, {...userNodes[1],h:9}, ...userNodes.slice(2).map(n=>({...n,h:3}))];
 const lifted = lap(typed(gentle,0,'lift'));
