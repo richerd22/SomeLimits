@@ -48,7 +48,7 @@
   hr{border:none;border-top:1px solid #2b3644;margin:10px 0}
   .chk{display:flex;align-items:center;gap:6px;font-size:12px;color:#dfe6ee;margin-top:6px}
   .chk input{accent-color:#C6FF00}
-  #ui{top:12px;left:12px;width:252px;max-height:calc(100% - 24px);overflow-y:auto}
+  #ui{top:12px;left:12px;width:252px;max-height:calc(100% - 24px);overflow-y:auto;backdrop-filter:none}
   #ui h1{font-size:15px;margin:0 0 2px;color:#C6FF00;letter-spacing:.5px}
   #hud{bottom:12px;left:12px;font-size:13px;min-width:220px}
   #ggraph{bottom:12px;right:12px}
@@ -63,6 +63,8 @@
   #hint button{margin:0;min-height:30px}
   #hint [hidden],body:not(.advanced) [data-advanced]{display:none!important}
   #trackLegend{margin-top:7px}
+  #trackLegend .key{display:inline-block;width:8px;height:8px;margin-right:4px;border-radius:2px}
+  #selSegment{display:block;width:100%;margin-top:3px;background:#1a2330;color:#dfe6ee;border:1px solid #33445a;border-radius:3px;padding:5px 7px;font:inherit}
   #toast{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:#141c26;border:1px solid #C6FF00;color:#dfe6ee;border-radius:4px;padding:8px 14px;font-size:12px;z-index:60;display:none}
   #hLabel{position:absolute;transform:translate(-50%,-100%);background:#141c26;border:1px solid #e8720c;color:#ffd9ae;border-radius:3px;padding:2px 7px;font-size:12px;z-index:6;display:none;pointer-events:none;white-space:nowrap}
   .overlay{position:fixed;inset:0;background:rgba(5,8,12,.82);z-index:50;display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
@@ -92,30 +94,38 @@
     #mode{top:8px;right:8px}
     .card{padding:16px}
     #hint{left:8px;right:8px;top:52px;box-sizing:border-box}
-    #toast{max-width:calc(100vw - 32px);box-sizing:border-box;
+    #toast{left:8px;right:8px;bottom:auto;top:174px;transform:none;max-width:none;box-sizing:border-box;
            white-space:normal;overflow-wrap:break-word}
   }
   #btnPanel{display:none}
   @media (max-width:760px) and (orientation:portrait){
     #btnPanel{display:inline-block}
-    #ui.slim{max-height:none;overflow:hidden}
+    #ui.slim{right:auto;width:120px;max-height:none;overflow:hidden}
+    #ui:not(.slim) ~ #editorDock,#ui:not(.slim) ~ #linkedPane{visibility:hidden}
     #ui.slim>*:not(h1):not(.mainrow){display:none}
     #ui.slim .mainrow #btnLibrary,#ui.slim .mainrow #btnManual,#ui.slim .mainrow #btnEdit{display:none}
     #ui.slim .mainrow button{padding:8px 9px}
+    #ui:not(.slim) .mainrow{position:sticky;top:-10px;background:#10161f;z-index:1;padding:4px 0}
+    #ui:not(.slim) .mainrow button{padding-inline:8px}
+    #ui:not(.slim) ~ #hLabel{visibility:hidden}
   }
   /* thumbs are not cursors (round 12): on a coarse pointer every
      control grows to a size a thumb can land on, and the page
      stops treating double-taps as a zoom it should answer. the
      canvas already has touch-action:none from OrbitControls;
      this covers the DOM the canvas doesn't own. */
-  @media (pointer: coarse){
+  @media (pointer: coarse), (max-width:760px){
     body,button,input,select,textarea{touch-action:manipulation}
     button{padding:10px 12px;min-height:42px;font-size:13px}
     .bigbtn{padding:14px 12px;min-height:48px}
-    .hudbtn{padding:9px 10px;min-height:38px;font-size:12px}
-    .libcard button{padding:8px 10px;min-height:38px}
-    input[type=text]{padding:10px 8px;font-size:14px}
-    input[type=range]{height:36px}
+    .hudbtn{padding:9px 10px;font-size:12px}
+    .libcard button{padding:8px 10px}
+    input[type=text],input[type=number],select{min-height:42px;box-sizing:border-box;font-size:16px}
+    input[type=text]{padding:10px 8px}
+    input[type=range]{height:42px}
+    .chk{min-height:42px}
+    #hint button,#editorDock button,#linkedPane button{min-height:42px}
+    #toast{pointer-events:none}
   }
 
   /* Classic blueprint/elevation editing lives outside the scroll-heavy inspector.
@@ -177,7 +187,7 @@
     #linkedCanvas{height:calc(100% - 81px)}
     #linkedResize{display:none}
     #linkedPane header strong{display:none}
-    #linkedPane button{min-height:34px;padding:7px 5px}
+    #linkedPane button{padding:7px 5px}
     #linkedStatus{font-size:9px}
   }
   @media(max-width:760px){
@@ -186,7 +196,8 @@
        Reduce non-interactive chrome, NOT thumb-sized action buttons. */
     #editorDock{top:auto;bottom:12px;right:8px;width:204px;height:auto;padding:7px}
     #editorDock .docktitle{display:none}
-    #editorDock button{font-size:10px;padding:8px 2px}
+    #editorDock button{font-size:10px;padding:8px 2px;min-width:40px}
+    #editorDock .tangentrow .tangentNudge{min-width:40px;flex-basis:40px}
     /* The full desktop dock covered the 390px phone's central build canvas
        down to ~380px. The core view/build actions stay thumb-sized, while
        prose/focus move back to the expandable inspector/Frame Track. */
@@ -204,7 +215,7 @@
     <button id="btnEdit">EDIT</button>
     <button id="btnLibrary">LIBRARY</button>
     <button id="btnManual">MANUAL</button>
-    <button id="btnPanel">panel +</button>
+    <button id="btnPanel" type="button" aria-controls="nodeInspector" aria-expanded="false">Inspector +</button>
   </div>
   <hr>
   <label>coaster name</label>
@@ -235,7 +246,7 @@
     <button id="btnLinkedPane" type="button" title="Show an editable TOP/SIDE/FRONT pane while keeping the 3D camera open">linked 2D pane: off</button>
     <span class="sub">dual-view drafting · J</span>
   </div>
-  <div class="sub">NODE <span id="nodeIdx" class="val">-</span></div>
+  <div class="sub" id="nodeInspector">NODE <span id="nodeIdx" class="val">-</span></div>
   <div class="row" style="margin-top:5px" data-advanced>
     <button id="btnPrevNode" type="button" title="Select previous node, including overlapping points">← prev</button>
     <button id="btnNextNode" type="button" title="Select next node, including overlapping points">next →</button>
@@ -269,7 +280,13 @@
     </div>
     <div class="sub" style="margin-top:5px">Defaults: 14m straight, 45° turns, 20m forward/down drop. Editor preference only; not saved to a coaster.</div>
   </details>
-  <label class="chk" data-advanced><input type="checkbox" id="chkLift"> force a lift chain after this node</label>
+  <label for="selSegment">Track after this point</label>
+  <select id="selSegment">
+    <option value="auto">Auto</option>
+    <option value="lift">Lift</option>
+    <option value="brakes">Brakes</option>
+    <option value="normal">Normal</option>
+  </select>
   <label class="chk"><input type="checkbox" id="chkStation"> station at this node</label>
   <hr>
   <div class="sub">PRESETS</div>
@@ -347,7 +364,10 @@
     </div>
   </div>
   <div id="dockGuide">3D: drag empty space to orbit, right-drag to pan, scroll to zoom.</div>
-  <div id="trackLegend" class="sub">Auto lift: climbs of 8 m+<br>Auto brakes: before the station</div>
+  <div id="trackLegend" class="sub">
+    <div><span class="key" data-span-color="normal"></span>Normal · <span class="key" data-span-color="lift"></span>Lift · <span class="key" data-span-color="brakes"></span>Brakes</div>
+    Auto: lift on 8 m+ climbs; brakes before the station.
+  </div>
 </div>
 <section id="linkedPane" role="region" aria-label="Linked editable two dimensional coaster view">
   <header>
@@ -473,7 +493,7 @@
     <ul>
       <li><b>New coaster</b> opens a blank TOP drawing. Click to place your station and add at least three more points, then press <b>Close circuit</b>. Or press <b>Starter loop</b> on a blank plot for a circuit you can edit and ride right away; Undo takes you back to blank.</li>
       <li><b>TOP</b> clicks keep the last point's height. <b>SIDE</b> clicks set height and keep the hidden coordinate; drag points in SIDE to make hills. <b>Advanced</b> reveals FRONT, 3D and precision tools. FRONT also sets height; 3D ground clicks in a draft place points at 3 m. In 3D, drag a lime point sideways to move it or up/down to raise it; the orange cap and height slider let you change height directly.</li>
-      <li>climbs of 8 m or more get a chain automatically (the bright strip on the track). Advanced lets you force a chain after a point. Brakes are automatic before the station. A flat circuit still runs, but slowly: it relies on the simulator's minimum-speed assist.</li>
+      <li><b>Track after this point</b> sets the outgoing span. <b>Auto</b> adds a lift on climbs of 8 m or more and brakes before the station. <b>Lift</b> adds an uphill chain, <b>Brakes</b> slow the train, and <b>Normal</b> adds neither. The drawing colors show which sections have lift or brakes. A flat circuit relies on the simulator's minimum-speed assist.</li>
       <li>on a closed circuit, <b>double-click</b> the rail to insert a point, or click empty TOP/3D ground to insert a point into the closest section. Banking past +/-90 degrees rolls the train over - rolls are banking, loops are shapes (next section).</li>
       <li><b>drag the blue grip</b> around the selected node to bank it - the grip rides a ring around the point on the end of a bar, sitting wherever the current bank has rolled it; pull it around and the track rolls with your hand, degrees floating by the point. <b>shift-drag</b> (or right-drag) a node sideways does the same thing the old way, and the slider drives the same number; all three stay in sync.</li>
       <li>the point stays where you drag it. the neighbours and their banking do not shift when you let go. the track between points is smoothed by the spline, not by moving your points behind your back.</li>
@@ -592,6 +612,10 @@ const PRESETS = {
   ]
 };
 
+function segmentOverride(value) {
+  return value === 'lift' || value === 'brakes' || value === 'normal' ? value : undefined;
+}
+
 function sanitizeNodes(arr) {
   if (!Array.isArray(arr)) return null;
   const out = arr.filter(n => n && isFinite(n.x) && isFinite(n.z) && isFinite(n.h)).map(n => ({
@@ -599,7 +623,8 @@ function sanitizeNodes(arr) {
     z: THREE.MathUtils.clamp(+n.z, -200, 200),
     h: THREE.MathUtils.clamp(+n.h, 0.5, 120),
     bank: THREE.MathUtils.clamp(isFinite(n.bank) ? +n.bank : 0, -180, 180),
-    lift: !!n.lift, station: !!n.station
+    lift: !!n.lift, station: !!n.station,
+    ...(segmentOverride(n.segment) && {segment: n.segment})
   }));
   if (out.length < 4) return null;
   /* Save/share/import all use this sanitizer. Preserve the first
@@ -620,7 +645,8 @@ function sanitizeDraftNodes(arr) {
     z: THREE.MathUtils.clamp(+n.z, -200, 200),
     h: THREE.MathUtils.clamp(+n.h, 0.5, 120),
     bank: THREE.MathUtils.clamp(isFinite(n.bank) ? +n.bank : 0, -180, 180),
-    lift: !!n.lift, station: false
+    lift: !!n.lift, station: false,
+    ...(segmentOverride(n.segment) && {segment: n.segment})
   }));
   if (out.length) out[0].station = true;
   return out;
@@ -686,6 +712,7 @@ function computeTrack(nodes) {
   const pts = nodes.map(n => new THREE.Vector3(n.x, n.h, n.z));
   const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal', 0.5);
   const pos = curve.getSpacedPoints(SAMPLES); // SAMPLES+1 pts, last == first
+  const explicitSpans = nodes.some(n => segmentOverride(n.segment)) ? new Uint32Array(SAMPLES + 1) : null;
   /* height guardrail: the spline may bulge past its own segment's
      heights, but only a little. past ~1.5m of escape the bulge
      stops reading as "smooth" and starts reading as the track
@@ -700,6 +727,7 @@ function computeTrack(nodes) {
   for (let i = 0; i <= SAMPLES; i++) {
     const t = curve.getUtoTmapping(i / SAMPLES);
     const seg = Math.min(Math.floor(t * N), N - 1);
+    if (explicitSpans) explicitSpans[i] = i === SAMPLES ? 0 : seg;
     const lo = Math.min(nodes[seg].h, nodes[(seg + 1) % N].h) - 1.5;
     const hi = Math.max(nodes[seg].h, nodes[(seg + 1) % N].h) + 1.5;
     pos[i].y = THREE.MathUtils.clamp(pos[i].y, lo, hi);
@@ -746,8 +774,12 @@ function computeTrack(nodes) {
     const up = transported[i].clone().applyAxisAngle(tan, -THREE.MathUtils.degToRad(bankDeg)).normalize();
     const side = new THREE.Vector3().crossVectors(up, tan).normalize();
     const climb = nodes[i1].h - nodes[i0].h;
-    const lift = !!nodes[i0].lift || climb >= 8;
-    samples.push({pos: p.clone(), tan, up, side, s: dist, lift, bankDeg, nodeSeg: i0});
+    const span = explicitSpans?.[i];
+    const override = span === undefined ? undefined : segmentOverride(nodes[span].segment);
+    const lift = override ? override === 'lift' :
+      !segmentOverride(nodes[i0].segment) && (!!nodes[i0].lift || climb >= 8);
+    samples.push({pos: p.clone(), tan, up, side, s: dist, lift, bankDeg, nodeSeg: i0,
+      ...(explicitSpans && {span}), ...(override && {override})});
   }
   const totalLen = dist;
   /* the station's real address on the loop. this was the
@@ -759,7 +791,7 @@ function computeTrack(nodes) {
   const stationS = arcOfPoint(samples, pts[stIdx], stIdx / N, true, totalLen);
   for (const sm of samples) {
     const dToStation = ((stationS - sm.s) % totalLen + totalLen) % totalLen;
-    sm.brake = dToStation < 32 && dToStation > 0.5;
+    sm.brake = sm.override ? sm.override === 'brakes' : dToStation < 32 && dToStation > 0.5;
   }
   /* ROUND 17 REVERT (Grain): no poweredFlat. ChatGPT's station-tire
      drive for flat circuits un-decided a question round 16 explicitly
@@ -780,7 +812,7 @@ function sampleAt(track, s) {
     tan: A.tan.clone().lerp(B.tan, t).normalize(),
     up: A.up.clone().lerp(B.up, t).normalize(),
     side: A.side.clone().lerp(B.side, t).normalize(),
-    lift: A.lift, brake: A.brake, s
+    lift: A.lift, brake: A.brake, s, ...(A.override === 'brakes' && {manualBrake: true})
   };
 }
 
@@ -848,9 +880,9 @@ function stepRide(track, ride, dt) {
     if (here.lift && dhds > 0.01 && ride.v < LIFT_SPEED) ride.v = LIFT_SPEED; // uphill chain
     const dLeft = ((track.stationS - ride.s) % total + total) % total;
     if (here.brake) {
-      const vT = THREE.MathUtils.clamp(dLeft * 0.25, 1.1, 6);
+      const vT = here.manualBrake ? 4 : THREE.MathUtils.clamp(dLeft * 0.25, 1.1, 6);
       if (ride.v > vT) ride.v = Math.max(vT, ride.v - 4.5 * h);
-      if (ride.v < 0.9 && dLeft > 1.5) ride.v = 0.9; // station-approach creep
+      if (ride.v < 0.9 && (here.manualBrake || dLeft > 1.5)) ride.v = 0.9;
     }
     if (ride.v < 1.2 && !here.brake) {
       /* Do NOT change the floor or its physics. Only record when
@@ -1452,7 +1484,7 @@ function disposeEditGroup(group) {
 function touchHaloRadius(kind, distance) {
   if (camera.isOrthographicCamera) {
     const unitsPerPixel = (camera.top - camera.bottom) / (camera.zoom * innerHeight);
-    return Math.max(kind === 'cap' ? 2.4 : kind === 'grip' ? 2.3 : 2.6, unitsPerPixel * 19);
+    return Math.max(kind === 'cap' ? 2.4 : kind === 'grip' ? 2.3 : 2.6, unitsPerPixel * 20);
   }
   return kind === 'cap' ? Math.max(2.4, distance * 0.026) :
          kind === 'grip' ? Math.max(2.3, distance * 0.025) :
@@ -1767,6 +1799,33 @@ function buildPrimaryTangentGuide() {
   handleGroup.add(line);
 }
 
+const SEGMENT_COLORS = {normal: '#82b8d4', lift: '#c6ff58', brakes: '#ff9a5e'};
+function segmentColor(sample) {
+  return SEGMENT_COLORS[sample.brake ? 'brakes' : sample.lift ? 'lift' : 'normal'];
+}
+function buildSegmentRibbon(samples, view) {
+  const positions = [], colors = [];
+  const normal = new THREE.Vector3(view === 'front' ? 1 : 0, view === 'top' ? 1 : 0, view === 'side' ? 1 : 0);
+  const offset = new THREE.Vector3(), color = new THREE.Color();
+  for (let i = 0; i < samples.length - 1; i++) {
+    const a = samples[i].pos, b = samples[i + 1].pos;
+    offset.crossVectors(normal, offset.subVectors(b, a)).normalize().multiplyScalar(0.5);
+    color.set(segmentColor(samples[i]));
+    for (const [p, sign] of [[a, 1], [a, -1], [b, 1], [b, 1], [a, -1], [b, -1]]) {
+      positions.push(p.x + sign * offset.x, p.y + sign * offset.y, p.z + sign * offset.z);
+      colors.push(color.r, color.g, color.b);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const ribbon = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+    vertexColors: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, toneMapped: false
+  }));
+  ribbon.renderOrder = 1;
+  return ribbon;
+}
+
 function buildTrack() {
   cancelTrackPreview();
   rebuildPlotDistanceIndex();
@@ -1775,13 +1834,14 @@ function buildTrack() {
   const hasLift = track.samples.some(s => s.lift);
   if (prevLiftSeen === false && hasLift && gestureActive &&
       performance.now() > liftToastMutedUntil) {
-    toast('a lift chain just grew on that climb - no button involved. the chain does the work.', 3600);
+    toast('a lift chain grew on that climb. Change Track after this point to override it.', 3600);
   }
   prevLiftSeen = hasLift;
   disposeEditGroup(trackGroup);
   disposeEditGroup(handleGroup);
   trackGroup = new THREE.Group(); handleGroup = new THREE.Group();
   const samples = track.samples;
+  if (editorView !== '3d') trackGroup.add(buildSegmentRibbon(samples, editorView));
 
   const railMat = new THREE.MeshStandardMaterial({color: 0x9fb4c8, roughness: 0.35, metalness: 0.7, side: THREE.DoubleSide});
   const tieMat = new THREE.MeshStandardMaterial({color: 0x3a2e22, roughness: 1});
@@ -2377,8 +2437,9 @@ function computeOpenTrack(nodes) {
     const up = transported[i].clone().applyAxisAngle(tan, -THREE.MathUtils.degToRad(bankDeg)).normalize();
     const side = new THREE.Vector3().crossVectors(up, tan).normalize();
     const climb = nodes[i1].h - nodes[i0].h;
-    const lift = !!nodes[i0].lift || climb >= 8;
-    samples.push({pos: p.clone(), tan, up, side, s: dist, lift, bankDeg, brake: false, nodeSeg: i0});
+    const override = segmentOverride(nodes[i0].segment);
+    const lift = override ? override === 'lift' : !!nodes[i0].lift || climb >= 8;
+    samples.push({pos: p.clone(), tan, up, side, s: dist, lift, bankDeg, brake: override === 'brakes', nodeSeg: i0});
   }
   return {samples, totalLen: dist, stationS: arcOfPoint(samples, pts[stIdx], stIdx / (N - 1), false, dist), curve};
 }
@@ -2769,7 +2830,7 @@ function cycleView() {
 }
 function finishLap() {
   const st = trackStats(nodes, track);
-  $('lapName').textContent = '"' + trackName + '" - the train is back in the station. brakes work. nice.';
+  $('lapName').textContent = '"' + trackName + '" - the train is back in the station.';
   $('lapTime').textContent = fmtTime(ride.time);
   $('lapMaxV').textContent = Math.round(ride.maxV * 3.6) + ' km/h';
   $('lapMaxG').textContent = ride.maxG.toFixed(1) + ' g';
@@ -2908,9 +2969,14 @@ let panelOpen = false;
 function applyPanelFold() {
   const fold = !!portraitDock && portraitDock.matches && !panelOpen;
   $('ui').classList.toggle('slim', fold);
-  $('btnPanel').textContent = panelOpen ? 'panel -' : 'panel +';
+  $('btnPanel').textContent = panelOpen ? 'Inspector −' : 'Inspector +';
+  $('btnPanel').setAttribute('aria-expanded', String(!fold));
 }
-$('btnPanel').addEventListener('click', () => { panelOpen = !panelOpen; applyPanelFold(); });
+$('btnPanel').addEventListener('click', () => {
+  panelOpen = !panelOpen;
+  applyPanelFold();
+  $('ui').scrollTop = panelOpen ? $('nodeInspector').offsetTop - $('btnPanel').parentElement.offsetHeight - 12 : 0;
+});
 if (portraitDock) {
   if (portraitDock.addEventListener) portraitDock.addEventListener('change', applyPanelFold);
   else if (portraitDock.addListener) portraitDock.addListener(applyPanelFold);
@@ -2997,7 +3063,7 @@ $('btnMute').addEventListener('click', () => {
 
 /* ---------------- panel + history ---------------- */
 const els = {idx: $('nodeIdx'), h: $('rngH'), b: $('rngB'), hVal: $('hVal'), bVal: $('bVal'),
-             lift: $('chkLift'), station: $('chkStation'), saveMsg: $('saveMsg'),
+             segment: $('selSegment'), station: $('chkStation'), saveMsg: $('saveMsg'),
              name: $('inpName'), seg: $('segInfo'), x: $('inpNodeX'),
              z: $('inpNodeZ'), coords: $('nodeCoords'), prev: $('btnPrevNode'), next: $('btnNextNode')};
 
@@ -3092,7 +3158,9 @@ function syncPanel() {
   refreshContinue();
   /* An empty draft is a real document, but it has no node to edit.
      Don't leave a previous coaster's height/bank/checkboxes active. */
-  els.h.disabled = els.b.disabled = els.lift.disabled = !n;
+  els.h.disabled = els.b.disabled = !n;
+  els.segment.disabled = !n;
+  els.segment.value = n?.segment || 'auto';
   els.station.disabled = !n || building;
   $('btnDel').disabled = !n;
   if (els.x) { els.x.disabled = !n; els.z.disabled = !n; }
@@ -3108,7 +3176,6 @@ function syncPanel() {
     els.hVal.textContent = '-';
     els.bVal.textContent = '-';
     els.seg.textContent = 'empty plot - click the ground to place your station.';
-    els.lift.checked = false;
     els.station.checked = false;
     return;
   }
@@ -3116,7 +3183,7 @@ function syncPanel() {
   els.h.value = n.h; els.b.value = n.bank;
   els.hVal.textContent = n.h.toFixed(1) + ' m';
   els.bVal.textContent = n.bank + ' deg';
-  els.lift.checked = !!n.lift; els.station.checked = !!n.station;
+  els.station.checked = !!n.station;
   if (track) {
     const N = nodes.length;
     if (building && selected === N - 1) {
@@ -3133,7 +3200,7 @@ function syncPanel() {
       const segLen = s2 - s1, climb = nxt.h - n.h;
       els.seg.textContent = 'to next node: ' + segLen.toFixed(1) + ' m of track, ' +
         (climb >= 0 ? '+' : '') + climb.toFixed(1) + ' m climb (' + (segLen ? (climb / segLen * 100).toFixed(0) : 0) + '% grade)' +
-        (n.lift || climb >= 8 ? ' - lift chain on this climb' : '');
+        (!n.segment && (n.lift || climb >= 8) ? ' - automatic lift' : '');
     }
     const td = trackData(nodes, track);
     $('dsLen').textContent = Math.round(td.lengthM) + ' m';
@@ -3149,7 +3216,14 @@ els.h.addEventListener('input', () => { if (!nodes[selected]) return; nodes[sele
 els.h.addEventListener('change', () => { buildTrack(); commit(); });
 els.b.addEventListener('input', () => { if (!nodes[selected]) return; nodes[selected].bank = parseInt(els.b.value); queueTrackPreview(); });
 els.b.addEventListener('change', () => { buildTrack(); commit(); });
-els.lift.addEventListener('change', () => { if (!nodes[selected]) return; nodes[selected].lift = els.lift.checked; buildTrack(); commit(); });
+els.segment.addEventListener('change', () => {
+  const n = nodes[selected];
+  if (!n) return;
+  const override = segmentOverride(els.segment.value);
+  if (override) n.segment = override;
+  else delete n.segment;
+  buildTrack(); commit();
+});
 /* Exactly one station belongs to a finished coaster. The station
    checkbox chooses WHERE it goes, not whether the coaster has one.
    Refusing to uncheck the only station prevents a silent zero-station
@@ -3263,7 +3337,8 @@ function refineNodeOnSpline(list, segmentIndex, closed, spline) {
   if (!Number.isFinite(point.x+point.y+point.z)) return null;
   const bank = closed ? bankAt(list,segmentIndex+0.5) :
                         bankAtOpen(list,segmentIndex+0.5);
-  const originalLift = !!a.lift || b.h-a.h >= 8;
+  const override = segmentOverride(a.segment);
+  const originalLift = !override && (!!a.lift || b.h-a.h >= 8);
   const add = {
     x: Math.round(point.x*10)/10,
     z: Math.round(point.z*10)/10,
@@ -3272,6 +3347,7 @@ function refineNodeOnSpline(list, segmentIndex, closed, spline) {
     bank: Math.round(THREE.MathUtils.clamp(bank,-180,180))
   };
   if (originalLift) add.lift = true;
+  if (override) add.segment = override;
   return {add, originalLift};
 }
 function addNode() {
@@ -3649,6 +3725,15 @@ function arbitrateHandles(hit, capHit, gripHit, e) {
    there is. the nearest stretch of track adopts it, at the spline's
    own height and bank at that spot, so the circuit stays complete
    and rideable the moment it lands. drag it after. */
+function insertClosedNode(sample, x, z) {
+  const owner = sample.span ?? sample.nodeSeg;
+  const override = segmentOverride(nodes[owner].segment);
+  nodes.splice(owner + 1, 0, {x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10,
+    h: Math.round(sample.pos.y * 10) / 10, bank: Math.round(sample.bankDeg),
+    ...(override && {segment: override})});
+  selected = owner + 1;
+  buildTrack(); commit();
+}
 function addNodeAtGround(pt) {
   let best = 0, bestD = 1e18;
   for (let i = 0; i < SAMPLES; i++) {
@@ -3656,11 +3741,7 @@ function addNodeAtGround(pt) {
     const d = (sm.pos.x - pt.x) * (sm.pos.x - pt.x) + (sm.pos.z - pt.z) * (sm.pos.z - pt.z);
     if (d < bestD) { bestD = d; best = i; }
   }
-  const sm = track.samples[best];
-  const at = sm.nodeSeg + 1;
-  nodes.splice(at, 0, {x: Math.round(pt.x * 10) / 10, z: Math.round(pt.z * 10) / 10,
-                       h: Math.round(sm.pos.y * 10) / 10, bank: Math.round(sm.bankDeg)});
-  selected = at; buildTrack(); commit();
+  insertClosedNode(track.samples[best], pt.x, pt.z);
   toast('node added where you clicked. drag it somewhere interesting.');
 }
 renderer.domElement.addEventListener('pointerdown', e => {
@@ -4079,10 +4160,7 @@ renderer.domElement.addEventListener('dblclick', e => {
     if (d < bestD) { bestD = d; best = i; }
   }
   const sm = track.samples[best];
-  const at = sm.nodeSeg + 1;
-  nodes.splice(at, 0, {x: Math.round(sm.pos.x * 10) / 10, z: Math.round(sm.pos.z * 10) / 10,
-                       h: Math.round(sm.pos.y * 10) / 10, bank: Math.round(sm.bankDeg)});
-  selected = at; buildTrack(); commit();
+  insertClosedNode(sm, sm.pos.x, sm.pos.z);
   toast('node inserted. drag it somewhere interesting.');
 });
 
@@ -4217,7 +4295,11 @@ function renderLib() {
         if (b.dataset.editing) {
           const inp = div.querySelector('.nm input');
           const nm = inp ? inp.value.trim() : '';
-          if (nm) { entry.name = nm.slice(0, 60); storeLib(lib); }
+          if (nm) {
+            const latest = loadLib();
+            const saved = latest.find(item => item.id === entry.id);
+            if (saved) { saved.name = nm.slice(0, 60); storeLib(latest); }
+          }
           renderLib();
           return;
         }
@@ -4327,10 +4409,31 @@ $('btnManual').addEventListener('click', () => $('manualScreen').classList.add('
 $('btnManualClose').addEventListener('click', () => $('manualScreen').classList.remove('open'));
 addEventListener('keydown', e => {
   const tag = (e.target.tagName || '').toLowerCase();
+  const textEntry = tag === 'textarea' ||
+    (tag === 'input' && (e.target.type === 'text' || e.target.type === 'number'));
+  if (e.ctrlKey || e.metaKey) {
+    const key = e.key.toLowerCase();
+    if (key === 's') {
+      e.preventDefault();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+        const rename = tag === 'input' && e.target.closest('.libcard')?.querySelector('[data-act="rename"][data-editing]');
+        if (rename) rename.click();
+        else e.target.blur();
+      }
+      saveToLibrary();
+      if ($('libraryScreen').classList.contains('open')) renderLib();
+      return;
+    }
+    if (key === 'z' || key === 'y') {
+      if (!textEntry) {
+        e.preventDefault();
+        if (key === 'y' || e.shiftKey) redo(); else undo();
+      }
+      return;
+    }
+  }
+  if (tag === 'select') return;
   if (tag === 'input' || tag === 'textarea') { if (e.key === 'Escape') e.target.blur(); return; }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveToLibrary(); return; }
   if (e.key === 'Escape') {
     if (mode === 'ride') setMode('edit');
     document.querySelectorAll('.overlay.open').forEach(o => { if (o.id !== 'titleScreen') o.classList.remove('open'); });
@@ -4370,6 +4473,7 @@ addEventListener('keydown', e => {
    system owns 3D rebuilding, Undo and autosave. No second WebGL. */
 linkedPane = createLinkedDrafter({
   element: $('linkedPane'), canvas: $('linkedCanvas'),
+  segmentColor,
   getState: () => ({nodes,track,selected,building,mode,snap:draftSnap}),
   onSelect(index) {
     if(mode!=='edit'||!nodes[index])return;
@@ -4553,6 +4657,8 @@ $('btnAdvanced').addEventListener('click', () => {
     } catch {}
   }
   selected = Math.max(0, nodes.findIndex(n => n.station));
+  for (const key of document.querySelectorAll('[data-span-color]'))
+    key.style.backgroundColor = SEGMENT_COLORS[key.dataset.spanColor];
   syncAdvancedEditor();
   if (!advancedEditor) setEditorView('top');
   buildTrack();

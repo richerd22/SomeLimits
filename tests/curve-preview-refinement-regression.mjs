@@ -20,7 +20,8 @@ const shortest=part('function shortestAngleDelta(', '// banking at fractional no
 const bank=part('function bankAt(nodes, f) {','/* the exact arc position');
 const bankOpen=part('function bankAtOpen(nodes, f) {','/* the open sibling');
 const refineSrc=part('function refineNodeOnSpline(', 'function addNode()');
-const refineNodeOnSpline=new Function('THREE',shortest+bank+bankOpen+refineSrc+
+const segmentOverride=part('function segmentOverride(', 'function sanitizeNodes(');
+const refineNodeOnSpline=new Function('THREE',shortest+bank+bankOpen+segmentOverride+refineSrc+
   '\nreturn refineNodeOnSpline;')(THREE);
 
 const steps=24,output=new Float32Array((steps+1)*3);
@@ -101,6 +102,10 @@ assert.equal(lift.add.lift,true,'second half must not silently lose the lift');
 assert.equal(refineNodeOnSpline(automatic,1,false,autoSpline).originalLift,false,
  'descending segment must not gain lift');
 assert.equal(refineNodeOnSpline(null??[],0,false,null),null);
+const explicit=automatic.map((node,i)=>i===0?{...node,segment:'normal'}:node);
+const explicitSplit=refineNodeOnSpline(explicit,0,false,autoSpline);
+assert.equal(explicitSplit.add.segment,'normal');
+assert.equal(explicitSplit.originalLift,false);
 for (const token of [
   'const DRAFT_CURVE_STEPS = 24;',
   "new Float32Array((DRAFT_CURVE_STEPS + 1) * 3)",

@@ -81,14 +81,43 @@ async function prepare(page){
   assert.deepEqual(errors,[],'uncaught errors during boot: '+JSON.stringify({failedRequests,requests}));
   return errors;
 }
+async function accelerateLaps(page){
+  await page.route(baseURL,async route=>{
+    const response=await route.fetch();
+    const html=await response.text();
+    const update="if (mode === 'ride' && ride) poseRide(dt);";
+    assert.ok(html.includes(update),'ride frame update not found');
+    await route.fulfill({response,body:html.replace(update,`if (mode === 'ride' && ride) {
+      if (window.__testFastLap) {
+        for (let i = 0; i < 1199 && !ride.finished; i++) stepRide(track, ride, 1 / 60);
+        poseRide(1 / 60);
+      } else poseRide(dt);
+      if (ride.finished) window.__testStationReturn = ride.s === track.stationS && ride.v === 0;
+    }`)});
+  });
+}
+async function finishBrowserLap(page,{touch=false}={}){
+  const press=async selector=>touch ? page.locator(selector).tap() : page.locator(selector).click();
+  await page.evaluate(()=>{ window.__testStationReturn=false; window.__testFastLap=true; });
+  await press('#btnRide');
+  assert.equal(await page.locator('#modeTxt').textContent(),'RIDE');
+  await page.locator('#lapScreen.open').waitFor({timeout:45000});
+  assert.equal(await page.evaluate(()=>window.__testStationReturn),true);
+  assert.match(await page.locator('#lapName').textContent(),/back in the station/);
+  assert.match(await page.locator('#lapTime').textContent(),/^\d+:\d\d\.\d$/);
+  assert.ok(parseFloat(await page.locator('#lapLen').textContent())>0);
+  assert.ok(parseFloat(await page.locator('#lapMaxV').textContent())>0);
+  await page.evaluate(()=>{ window.__testFastLap=false; });
+}
 try {
   browser=await chromium.launch({headless:true,args:[
     '--no-sandbox','--use-gl=angle','--use-angle=swiftshader',
     '--enable-unsafe-swiftshader','--enable-webgl'
   ]});
 
-  const guidedDesktop=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1});
+  const guidedDesktop=await browser.newContext({viewport:{width:1280,height:844},deviceScaleFactor:1});
   const guide=await guidedDesktop.newPage();
+  await accelerateLaps(guide);
   const guideErrors=await prepare(guide);
   const guideState=()=>guide.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')));
   const step=()=>guide.locator('#buildStep').textContent();
@@ -113,6 +142,9 @@ try {
   assert.ok(starter.nodes.length>=4 && starter.nodes.filter(n=>n.station).length===1);
   assert.match(await step(),/TEST RIDE/);
   assert.equal(await rideButton.isEnabled(),true);
+  assert.equal(await guide.locator('#selSegment').inputValue(),'auto');
+  await finishBrowserLap(guide);
+  await guide.locator('#btnLapEdit').click();
   await guide.locator('#btnUndo').click();
   assert.deepEqual((await guideState()).nodes,[]);
   assert.match(await step(),/PLACE STATION/);
@@ -141,8 +173,50 @@ try {
   assert.equal((await guideState()).building,false);
   assert.equal(await closeCircuit.isVisible(),false);
   assert.match(await step(),/TEST RIDE/);
+  const desktopSegmentPicker = guide.locator('#selSegment');
+  for (const view of ['top','side']) {
+    await guide.locator(`[data-editor-view="${view}"]`).click();
+    const before = await guideState();
+    await desktopSegmentPicker.press('ArrowDown');
+    const after = await guideState();
+    assert.deepEqual(after.nodes.map(({segment,...point})=>point),before.nodes,
+      view+' arrow on a focused segment picker must not move track points');
+    assert.equal(await desktopSegmentPicker.inputValue(),'lift',view+' arrow selects Lift');
+    assert.equal((await guideState()).nodes[0].segment,'lift',view+' keyboard choice is saved');
+    await desktopSegmentPicker.selectOption('auto');
+    assert.deepEqual(await guideState(),before);
+  }
+  console.log('PASS TOP and SIDE keyboard segment selection leaves point coordinates unchanged');
+  const beforeShortcuts = await guideState();
+  await desktopSegmentPicker.selectOption('lift');
+  const withLift = await guideState();
+  assert.equal(withLift.nodes[0].segment,'lift');
+  await desktopSegmentPicker.press('Control+z');
+  assert.deepEqual(await guideState(),beforeShortcuts,'Ctrl+Z undoes the segment choice with the picker focused');
+  await desktopSegmentPicker.press('Meta+Shift+z');
+  assert.deepEqual(await guideState(),withLift,'Cmd+Shift+Z redoes the segment choice with the picker focused');
+  await desktopSegmentPicker.press('Meta+z');
+  await desktopSegmentPicker.press('Control+y');
+  assert.deepEqual(await guideState(),withLift,'Ctrl+Y redoes the segment choice with the picker focused');
+  await desktopSegmentPicker.press('Control+s');
+  const quickSave = await guide.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-library-v1')));
+  assert.equal(quickSave[0].nodes[0].segment,'lift','Ctrl+S saves the segment choice to the library');
+  const nameInput = guide.locator('#inpName');
+  const originalName = await nameInput.inputValue();
+  await nameInput.press('End');
+  await guide.keyboard.insertText('!');
+  assert.equal(await nameInput.inputValue(),originalName+'!');
+  await nameInput.press('Control+z');
+  assert.equal(await nameInput.inputValue(),originalName,'text input keeps native undo');
+  assert.deepEqual(await guideState(),withLift,'text undo does not undo a track edit');
+  await desktopSegmentPicker.press('Control+z');
+  assert.deepEqual(await guideState(),beforeShortcuts);
+  console.log('PASS focused segment picker preserves track undo, redo and quick-save; name field keeps native text undo');
   await guide.locator('[data-editor-view="side"]').click();
   const sideView=guide.locator('[data-editor-view="side"]');
+  await finishBrowserLap(guide);
+  await guide.locator('#btnLapEdit').click();
+  assert.equal(await sideView.getAttribute('aria-pressed'),'true','lap results return to SIDE drafting');
   await rideButton.click();
   assert.equal(await guide.locator('#modeTxt').textContent(),'RIDE');
   await guide.locator('#btnExitRide').click();
@@ -151,10 +225,27 @@ try {
   await advanced.click();
   assert.equal(await advanced.getAttribute('aria-expanded'),'true');
   assert.equal(await guide.locator('#btnGridSnap').isVisible(),true);
+  assert.equal(await guide.locator('#linkedPane').isVisible(),true);
+  assert.equal(await guide.locator('#ui').evaluate(el=>getComputedStyle(el).backdropFilter),'none',
+    'the scrolling inspector must not blur the WebGL/linked drawing layers');
+  await guide.locator('#selSegment').selectOption('brakes');
+  assert.equal((await guideState()).nodes[0].segment,'brakes');
+  await guide.locator('#btnNextNode').click();
+  await guide.locator('#selSegment').selectOption('lift');
+  assert.equal((await guideState()).nodes[1].segment,'lift');
+  await guide.locator('#btnPrevNode').click();
+  await guide.locator('[data-editor-view="top"]').click();
+  if(screenshots){
+    await guide.screenshot({path:path.join(screenshots,'somelimits-segments.png')});
+    await sideView.click();
+    await guide.screenshot({path:path.join(screenshots,'somelimits-segments-side.png')});
+    await guide.locator('[data-editor-view="top"]').click();
+  }
   await guide.locator('#btnGridSnap').click();
   await guide.reload();
   await guide.waitForFunction(()=>window.__slBooted);
   await guide.locator('#btnStartBuild').click();
+  assert.equal(await guide.locator('#selSegment').inputValue(),'brakes','segment choice survives reload');
   assert.equal(await advanced.getAttribute('aria-expanded'),'true','Advanced persists after reload');
   assert.equal(await guide.locator('#btnGridSnap').textContent(),'snap: 1m');
   await advanced.click();
@@ -162,7 +253,16 @@ try {
   assert.equal(await guide.locator('#linkedPane').isVisible(),false);
   assert.equal(await guide.locator('[data-editor-view="top"]').getAttribute('aria-pressed'),'true');
   assert.deepEqual(guideErrors,[]);
-  console.log('PASS desktop blank to ride: persistent steps, explicit closure, undoable Starter loop, Advanced preference, and SIDE return');
+  console.log('PASS desktop blank to ride: Starter loop and hand-built circuit both return to station with lap results; SIDE view and segment preference restored');
+  for(const preset of ['classic','oval','wild','loop']){
+    await guide.reload();
+    await guide.waitForFunction(()=>window.__slBooted);
+    await guide.locator(`#titleScreen [data-preset="${preset}"]`).click();
+    await finishBrowserLap(guide);
+    await guide.locator('#btnLapEdit').click();
+    console.log('PASS full browser lap: '+preset);
+  }
+  assert.deepEqual(guideErrors,[]);
   await guidedDesktop.close();
 
   // Desktop: real game boot, editing, autosave, library save and lazy PNG.
@@ -204,9 +304,43 @@ try {
   assert.deepEqual(deskErrors,[],'desktop page errors after editing');
   console.log('PASS desktop WebGL: boot, supports, station, height edit, autosave, library, visible blueprint (from '+firstHeight+'m)');
 
+  await p.locator('#btnLibClose').click();
+  const libraryState=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-library-v1')));
+  const coasterName=p.locator('#inpName');
+  await coasterName.fill('Quick-save draft name');
+  await coasterName.press('Control+s');
+  const namedSaves=await libraryState();
+  assert.deepEqual(namedSaves.find(entry=>entry.id===saved[0].id),saved[0],
+    'quick-saving a new name must preserve the original library entry');
+  const namedSave=namedSaves.find(entry=>entry.name==='Quick-save draft name');
+  assert.ok(namedSave,'quick-save commits the name field before saving');
+  await p.locator('#btnAdvanced').click();
+  const coord=p.locator('#inpNodeX');
+  const newX=Number(await coord.inputValue())+1;
+  await coord.fill(String(newX));
+  await coord.press('Meta+s');
+  const movedSave=(await libraryState()).find(entry=>entry.id===namedSave.id);
+  assert.equal(movedSave.nodes[0].x,newX,'quick-save commits the pending coordinate before saving');
+  await p.locator('#btnLibrary').click();
+  const card=p.locator('.libcard').filter({hasText:'Quick-save draft name'});
+  await card.locator('[data-act="rename"]').click();
+  const renameField=p.locator('.libcard .nm input');
+  await renameField.fill('Renamed library copy');
+  await renameField.press('Control+s');
+  const renamedSaves=await libraryState();
+  assert.equal(renamedSaves.find(entry=>entry.id===namedSave.id)?.name,'Renamed library copy',
+    'quick-save commits the pending inline library rename');
+  const quickSavedCurrent=renamedSaves.find(entry=>entry.name==='Quick-save draft name');
+  assert.notEqual(quickSavedCurrent?.id,namedSave.id);
+  assert.deepEqual(quickSavedCurrent?.nodes,movedSave.nodes,'inline rename must not erase the quick-save');
+  assert.deepEqual((await p.locator('.libcard .nm').allTextContents()).sort(),
+    [saved[0].name,'Quick-save draft name','Renamed library copy'].sort(),'open library reflects both writes');
+  await p.locator('#btnLibClose').click();
+  await p.locator('#btnAdvanced').click();
+  console.log('PASS quick-save commits pending name, coordinate and library rename edits without overwriting other saves');
+
   // Browser-level recovery: download a 1-node open draft and import
   // the same real JSON file without accidentally closing the track.
-  await p.locator('#btnLibClose').click();
   await p.locator('#btnNew').click();
   await p.locator('#btnNew').click(); // two-click guard when edits exist
   await p.waitForFunction(() => {
@@ -220,14 +354,14 @@ try {
     heightDisabled:document.querySelector('#rngH').disabled,
     bankDisabled:document.querySelector('#rngB').disabled,
     stationDisabled:document.querySelector('#chkStation').disabled,
-    liftDisabled:document.querySelector('#chkLift').disabled,
+    segmentDisabled:document.querySelector('#selSegment').disabled,
     deleteDisabled:document.querySelector('#btnDel').disabled,
     nodeCount:document.querySelector('#dsN').textContent,
     length:document.querySelector('#dsLen').textContent
   }));
   assert.deepEqual(blankControls,{
     index:'-',hLabel:'-',bLabel:'-',heightDisabled:true,bankDisabled:true,
-    stationDisabled:true,liftDisabled:true,deleteDisabled:true,
+    stationDisabled:true,segmentDisabled:true,deleteDisabled:true,
     nodeCount:'0',length:'-'
   },'empty draft must not display old node controls or previous stats');
   await p.mouse.click(850,480); // free canvas area, not the side panel
@@ -478,6 +612,65 @@ try {
      second Chromium page on GitHub's shared CPU runner. The two user
      journeys are independent, so retire desktop before mobile boots. */
   await desktop.close();
+
+  const phoneBuild=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
+  const phone=await phoneBuild.newPage();
+  await accelerateLaps(phone);
+  const phoneErrors=await prepare(phone);
+  const phoneDoc=()=>phone.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')));
+  await phone.locator('#btnStartNew').tap();
+  for(const selector of ['#btnStarterLoop','#btnRide','#btnPanel','#btnAdvanced','[data-editor-view="top"]','[data-editor-view="side"]']){
+    const box=await phone.locator(selector).boundingBox();
+    assert.ok(box.width>=40&&box.height>=40,selector+' needs a 40px touch target');
+  }
+  if(screenshots)await phone.screenshot({path:path.join(screenshots,'somelimits-phone-blank.png'),scale:'css'});
+  await phone.locator('#btnStarterLoop').tap();
+  assert.equal((await phoneDoc()).building,false,'Starter loop is reachable by touch');
+  await phone.locator('#btnPanel').tap();
+  await phone.locator('#btnUndo').tap();
+  await phone.locator('#btnPanel').tap();
+  assert.deepEqual((await phoneDoc()).nodes,[]);
+  const points=[[111,475],[111,240],[281,240],[281,475]];
+  for(const [i,[x,y]] of points.entries()){
+    assert.equal(await phone.evaluate(([x,y])=>document.elementFromPoint(x,y)?.tagName,[x,y]),'CANVAS');
+    await phone.touchscreen.tap(x,y);
+    await phone.waitForFunction(count=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')).nodes.length===count,i+1);
+    await phone.waitForTimeout(400);
+  }
+  assert.match(await phone.locator('#buildStep').textContent(),/CLOSE CIRCUIT/);
+  const [x,y]=points.at(-1);
+  const beforeDrag=await phoneDoc();
+  const phoneTouch=await phoneBuild.newCDPSession(phone);
+  await phoneTouch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+  await phoneTouch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-10,y:y-6}]});
+  await phoneTouch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-34,y:y-20}]});
+  await phoneTouch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  const afterDrag=await phoneDoc();
+  assert.deepEqual(afterDrag.nodes.slice(0,-1),beforeDrag.nodes.slice(0,-1),'drag must not move other points');
+  assert.equal(afterDrag.nodes.length,4,'drag must not place new track');
+  assert.notDeepEqual(afterDrag.nodes[3],beforeDrag.nodes[3],'touch drag moves the last node');
+  await phone.locator('#btnPanel').tap();
+  const segmentPicker=phone.locator('#selSegment');
+  await segmentPicker.scrollIntoViewIfNeeded();
+  const segBox=await segmentPicker.boundingBox();
+  assert.ok(segBox.width>=40&&segBox.height>=40);
+  assert.equal(await segmentPicker.evaluate(el=>{
+    const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el;
+  }),true,'inspector must not sit under the view dock');
+  assert.equal(await phone.locator('#editorDock').isVisible(),false);
+  if(screenshots)await phone.screenshot({path:path.join(screenshots,'somelimits-phone-inspector.png'),scale:'css'});
+  await phone.locator('#btnPanel').tap();
+  const closeBox=await phone.locator('#btnCloseCircuit').boundingBox();
+  assert.ok(closeBox.width>=40&&closeBox.height>=40);
+  if(screenshots)await phone.screenshot({path:path.join(screenshots,'somelimits-phone-closable.png'),scale:'css'});
+  await phone.locator('#btnCloseCircuit').tap();
+  await finishBrowserLap(phone,{touch:true});
+  if(screenshots)await phone.screenshot({path:path.join(screenshots,'somelimits-phone-lap.png'),scale:'css'});
+  await phone.locator('#btnLapEdit').tap();
+  assert.equal(await phone.locator('[data-editor-view="top"]').getAttribute('aria-pressed'),'true');
+  assert.deepEqual(phoneErrors,[]);
+  console.log('PASS 390x844 touch build: Starter loop, station, points, drag, inspector, close circuit and full lap');
+  await phoneBuild.close();
 
   // Mobile: 3x simulated device should render at 2x while preserving
   // touch-first blank-plot building. No external images or modes.
