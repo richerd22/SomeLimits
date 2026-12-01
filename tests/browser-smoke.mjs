@@ -319,6 +319,19 @@ try {
   await guide.locator('#btnUndo').click();
   assert.deepEqual(await guideState(),stacked);
   console.log('PASS stacked vertical draft stays drawable and smoothing can be undone');
+  await guide.evaluate(()=>{
+    const nodes=[[-110,110],[-110,-110],[110,-110],[110,110]].map(([x,z],i)=>({x,z,h:3,bank:0,station:i===0,
+      ...(i===2&&{segment:'booster',boosterKmh:36})}));
+    localStorage.setItem('somelimits-autosave-v1',JSON.stringify({name:'Late Booster',building:false,nodes}));
+  });
+  await guide.reload();
+  await guide.waitForFunction(()=>window.__slBooted);
+  await guide.locator('#btnStartBuild').click();
+  await guide.locator('#rideAnalysisStatus').waitFor({state:'visible'});
+  assert.match(await guide.locator('#rideAnalysisStatus').textContent(),/Lap too slow to analyze fully/);
+  assert.match(await warningButton.textContent(),/\(partial\)/);
+  assert.equal(await guide.locator('#dsV').textContent(),'—');
+  console.log('PASS long-lap preview marks warnings partial and withholds the unchecked Booster speed');
   assert.deepEqual(guideErrors,[]);
   await guidedDesktop.close();
 

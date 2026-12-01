@@ -97,7 +97,7 @@ On small screens the panels stack. It still works, it is just taller.
 - Speed comes from gravity on slopes, minus drag and rolling friction. The minimum-speed assist keeps the train moving on flat or underpowered stretches.
 - A drop that falls short will not magically make the next hill. Raise the first hill or lower the next one.
 - Check grade in the selected-node readout. A wall is not a hill.
-- Once the circuit is closed, a short pre-ride simulation checks for sustained minimum-speed crawling and extreme vertical or lateral G. Highlighted spans are pink; tap the warning count in the guide to jump to each affected point. Brief spikes and ordinary slow sections are omitted. This is a gameplay hint, not a real-world safety check.
+- Once the circuit is closed, a short pre-ride simulation checks for sustained minimum-speed crawling and extreme vertical or lateral G. Highlighted spans are pink; tap the warning count in the guide to jump to each affected point. If the simulated lap exceeds four minutes, the guide labels the analysis as partial and withholds the Booster speed estimate. Brief spikes and ordinary slow sections are omitted. This is a gameplay hint, not a real-world safety check.
 - **Smooth** moves the selected point and its immediate neighbors partway toward their surrounding height and bank values without moving them sideways. Undo reverses the entire change.
 
 ### Inversions

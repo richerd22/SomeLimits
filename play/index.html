@@ -407,6 +407,7 @@
     <button id="btnRide" class="primary" type="button">RIDE IT</button>
     <button id="btnRideWarnings" type="button" hidden title="Jump to the next span with a ride warning"></button>
   </div>
+  <span id="rideAnalysisStatus" role="status" hidden>Lap too slow to analyze fully.</span>
 </div>
 <div id="toast"></div>
 <div id="hLabel"></div>
@@ -1013,7 +1014,8 @@ function analyzeRide(track, nodeCount) {
   const spans = Uint32Array.from(track.samples, (sm, i) =>
     sm.span ?? (i === SAMPLES ? 0 : Math.min(nodeCount - 1, Math.floor(track.curve.getUtoTmapping(i / SAMPLES) * nodeCount))));
   const bySpan = new Map();
-  if (!Number.isFinite(track.totalLen) || track.totalLen <= 0) return {spans, bySpan, maxKmh: 0};
+  if (!Number.isFinite(track.totalLen) || track.totalLen <= 0)
+    return {spans, bySpan, incomplete: false, maxKmh: null};
   const dt = 1 / 30;
   const ride = createRide(track);
   const runs = WARNING_RULES.map(() => ({steps: 0, spans: new Set()}));
@@ -1037,7 +1039,7 @@ function analyzeRide(track, nodeCount) {
       run.spans.clear();
     });
   }
-  return {spans, bySpan, maxKmh: Math.round(ride.maxV * 3.6)};
+  return {spans, bySpan, incomplete: !ride.finished, maxKmh: ride.finished ? Math.round(ride.maxV * 3.6) : null};
 }
 
 /* Expose what the physics actually did on the lap, not an estimate
@@ -1949,10 +1951,12 @@ function warningColor(sample, i) {
 function renderRideWarnings() {
   const button = $('btnRideWarnings');
   const count = warningResult?.bySpan.size ?? 0;
+  const incomplete = warningResult?.incomplete ?? false;
   button.hidden = count === 0;
-  button.textContent = count + (count === 1 ? ' warning' : ' warnings');
+  button.textContent = count + (count === 1 ? ' warning' : ' warnings') + (incomplete ? ' (partial)' : '');
+  $('rideAnalysisStatus').hidden = !incomplete;
   if (!building && track?.samples.some(s => s.boost))
-    $('dsV').textContent = warningResult ? warningResult.maxKmh + ' km/h' : '—';
+    $('dsV').textContent = warningResult?.maxKmh == null ? '—' : warningResult.maxKmh + ' km/h';
   if (!count || !trackGroup) return;
   warningRibbon = buildSegmentRibbon(track.samples, editorView, warningColor, editorView === '3d' ? 1.35 : 1.25);
   warningRibbon.renderOrder = 0;

@@ -113,6 +113,14 @@ for (const [name, nodes] of Object.entries(PRESETS))
 assert.ok(warnings(flatNodes,flat.track).get(1)?.has('long minimum-speed crawl'),
   'the unpowered flat lap warns on the actual crawling span');
 assert.equal(warnings(boostFlat(25),defaultBoost.track).size,0,'adding power clears the crawl');
+const lateBooster = flatNodes.map((n,i)=>({...n,x:n.x*4.4,z:n.z*4.4,
+  ...(i===2&&{segment:'booster',boosterKmh:36})}));
+const longLap = lap(lateBooster);
+assert.equal(longLap.maxKmh,36,'the complete long lap reaches the late Booster');
+const partial = analyzeRide(longLap.track,lateBooster.length);
+assert.equal(partial.incomplete,true,'a lap beyond the preview budget must be marked partial');
+assert.equal(partial.maxKmh,null,'an unchecked late Booster must not yield a top-speed estimate');
+assert.ok(partial.bySpan.get(1)?.has('long minimum-speed crawl'),'partial analysis retains warnings from the checked section');
 const hairpin = [[8,100],[8,0],...Array.from({length:7},(_,i)=>{
   const angle = -(i+1)*Math.PI/8;
   return [8*Math.cos(angle),8*Math.sin(angle)];
