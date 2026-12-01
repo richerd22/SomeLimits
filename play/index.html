@@ -4404,6 +4404,7 @@ $('btnManual').addEventListener('click', () => $('manualScreen').classList.add('
 $('btnManualClose').addEventListener('click', () => $('manualScreen').classList.remove('open'));
 addEventListener('keydown', e => {
   const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'select') return;
   if (tag === 'input' || tag === 'textarea') { if (e.key === 'Escape') e.target.blur(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
