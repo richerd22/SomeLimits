@@ -1108,8 +1108,11 @@ function tryRideFix(nodes, span, issue) {
   } else if (!smoothLocalNodes(next, span, true)) return null;
   const candidate = computeTrack(next);
   if (candidate.totalLen <= 0 || !Number.isFinite(candidate.totalLen)) return null;
-  if (issue === CRAWL_WARNING && candidate.samples.some(sm => sm.span === span && sm.boost &&
-      inStationBrakeRun(candidate.stationS, sm.s, candidate.totalLen))) return null;
+  if (issue === CRAWL_WARNING) {
+    const original = computeTrack(nodes);
+    if (candidate.samples.some((sm, i) => sm.span === span && sm.boost && original.samples[i].brake &&
+        inStationBrakeRun(original.stationS, original.samples[i].s, original.totalLen))) return null;
+  }
   const result = analyzeRide(candidate, next.length);
   return result.stoppedAtStation && !result.bySpan.get(span)?.has(issue) ? next : null;
 }

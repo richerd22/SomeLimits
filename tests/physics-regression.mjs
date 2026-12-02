@@ -148,6 +148,16 @@ const fixedCrawlLap = lap(fixedCrawl);
 assert.deepEqual(fixedCrawlLap.track.samples.map(sm=>sm.brake),flat.track.samples.map(sm=>sm.brake));
 assert.equal(analyzeRide(fixedCrawlLap.track,fixedCrawl.length).stoppedAtStation,true);
 console.log('PASS crawl Fix rejects overlaps with automatic brakes; an accepted Booster preserves the brake run and stops at the station');
+const normalApproach = typed(flatNodes,closingSpan,'normal');
+const normalTrack = computeTrack(normalApproach);
+assert.ok(warnings(normalApproach,normalTrack).get(closingSpan)?.has(crawl));
+assert.ok(!normalTrack.samples.some(sm=>sm.span===closingSpan && sm.brake));
+const fixedApproach = tryRideFix(normalApproach,closingSpan,crawl);
+assert.equal(fixedApproach?.[closingSpan].segment,'booster','Normal already disables the brakes in this span');
+const approachLap=lap(fixedApproach);
+assert.deepEqual(approachLap.track.samples.map(sm=>sm.brake),normalTrack.samples.map(sm=>sm.brake));
+assert.ok(!warnings(fixedApproach,approachLap.track).get(closingSpan)?.has(crawl));
+console.log('PASS a crawl Fix on a Normal station approach is allowed when no active brakes would be lost');
 const steep = [[-22,22,3],[-22,7,65],[-22,-7,3],[-22,-22,3],[22,-22,3],[22,22,3]]
   .map(([x,z,h],i)=>({x,z,h,bank:0,station:i===0}));
 assert.ok(warnings(steep).get(1)?.has(highG));
