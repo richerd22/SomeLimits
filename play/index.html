@@ -5064,6 +5064,10 @@ function openSharedTrack({shared, hash}) {
     $(id).classList.remove('open');
   toast('Opened "' + trackName + '" as an unsaved copy.', 4500);
 }
+function validLocalNodes(points, open) {
+  return Array.isArray(points) && (open || points.length >= 4) &&
+    points.every(point => point && [point.x, point.z, point.h, point.bank].every(Number.isFinite));
+}
 addEventListener('hashchange', () => {
   const link = readShareLink();
   if (!link?.shared) return;
@@ -5080,16 +5084,16 @@ addEventListener('hashchange', () => {
   else {
     try {
       const auto = JSON.parse(localStorage.getItem('somelimits-autosave-v1'));
-      if (auto && auto.building && Array.isArray(auto.nodes)) {
-        /* a half-built coaster restores as a half-built coaster:
-           open track, station first, no circuit forced around it.
-           the lenient parse is only for this branch - a building
-           document may legitimately hold 0-3 points, which the
-           closed-document sanitizer would refuse. */
-        nodes = sanitizeDraftNodes(auto.nodes);
-        building = true;
-        trackName = String(auto.name || 'untitled coaster');
-      } else if (auto && sanitizeNodes(auto.nodes)) { trackName = String(auto.name || 'untitled coaster'); nodes = sanitizeNodes(auto.nodes); }
+      if (auto) {
+        const open = !!auto.building;
+        const restored = validLocalNodes(auto.nodes, open) ? auto.nodes :
+          (open ? sanitizeDraftNodes(auto.nodes) : sanitizeNodes(auto.nodes));
+        if (restored) {
+          nodes = restored;
+          building = open;
+          trackName = String(auto.name || 'untitled coaster');
+        }
+      }
     } catch {}
   }
   selected = Math.max(0, nodes.findIndex(n => n.station));

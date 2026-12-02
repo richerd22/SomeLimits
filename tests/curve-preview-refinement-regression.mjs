@@ -110,6 +110,17 @@ const boosted=explicit.map((node,i)=>i===0?{...node,segment:'booster',boosterKmh
 const boostSplit=refineNodeOnSpline(boosted,0,false,autoSpline);
 assert.equal(boostSplit.add.segment,'booster');
 assert.equal(boostSplit.add.boosterKmh,38);
+for (const segment of ['lift','brakes','normal','booster']) {
+  const fields=segment==='booster'?{segment,boosterKmh:47}:{segment};
+  const configured=curved.map((node,i)=>i===0?{...node,...fields}:node);
+  const spline=new THREE.CatmullRomCurve3(configured.map(n=>new THREE.Vector3(n.x,n.h,n.z)),
+    true,'centripetal',0.5);
+  const split=refineNodeOnSpline(configured,0,true,spline);
+  const halves=[configured[0],split.add].map(({segment,boosterKmh})=>
+    boosterKmh===undefined?{segment}:{segment,boosterKmh});
+  assert.deepEqual(halves,[fields,fields],segment+' configuration stays on both halves');
+}
+console.log('PASS refining a configured span preserves its type and Booster speed on both halves');
 for (const token of [
   'const DRAFT_CURVE_STEPS = 24;',
   "new Float32Array((DRAFT_CURVE_STEPS + 1) * 3)",

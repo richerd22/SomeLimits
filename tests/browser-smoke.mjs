@@ -905,6 +905,10 @@ try {
   assert.equal(refinedNodes.length,5);
   assert.ok(refinedNodes[1].h<0.5,'refinement inserts a point below the import height minimum');
   await phone.locator('#btnPanel').tap();
+  await phone.reload();
+  await phone.waitForFunction(()=>window.__slBooted);
+  assert.equal(await phone.evaluate(()=>localStorage.getItem('somelimits-autosave-v1')),refinedAutosave);
+  console.log('PASS browser reload keeps an ordinary refined point below 0.5 m byte-for-byte');
   await phone.goto(sharedUrl);
   await phone.waitForFunction(()=>document.getElementById('toast').textContent.includes('as an unsaved copy'));
   assert.equal(await phone.locator('#inpName').inputValue(),'Touch workshop');
