@@ -538,10 +538,10 @@
     </ul>
     <h3>saving + sharing</h3>
     <ul>
-      <li><b>save to library</b> keeps named coasters in this browser. the library shows a top-down blueprint of each one.</li>
+      <li><b>save to library</b> keeps named coasters in this browser. the library shows a top-down blueprint of finished circuits.</li>
       <li><b>json</b> downloads your coaster - even a half-built open draft. <b>import</b> restores that draft to keep building or reads a completed coaster or NL2-style csv.</li>
       <li><b>nl2 csv</b> exports the track spline (position + up vectors) for NoLimits 2-style importers.</li>
-      <li><b>Share</b> in the closed-circuit guide copies a link. Opening it gives the recipient an unsaved, editable copy without changing their library or autosave on import. Export JSON for open drafts or tracks too big for a link.</li>
+      <li><b>Share</b> in the closed-circuit guide copies a link. Opening it gives the recipient an unsaved, editable copy without changing their library or autosave. The first edit or save keeps any unshelved previous autosave in the library as a recovered draft. Export JSON for open drafts or tracks too big for a link.</li>
     </ul>
     <h3>honest faq</h3>
     <ul>
@@ -4588,6 +4588,43 @@ function storeLib(lib) {
     return false;
   }
 }
+function preservePreviousAutosave() {
+  try {
+    const raw = localStorage.getItem('somelimits-autosave-v1');
+    if (raw === null) return true;
+    const previous = JSON.parse(raw);
+    const open = !!previous?.building;
+    const sanitize = open ? sanitizeDraftNodes : sanitizeNodes;
+    const points = sanitize(previous?.nodes);
+    if (points) {
+      const previousName = String(previous.name || 'untitled coaster');
+      const serialized = JSON.stringify(points);
+      if (previousName === trackName && open === building && serialized === JSON.stringify(sanitize(nodes))) return true;
+      const lib = loadLib();
+      if (lib.some(entry => !!entry.building === open && (entry.name === previousName || entry.recoveredFrom === previousName) &&
+          JSON.stringify(sanitize(entry.nodes)) === serialized)) return true;
+      const base = 'Recovered draft: ' + previousName;
+      let name = base.slice(0, 60), suffix = 2;
+      while (name === trackName || lib.some(entry => entry.name === name)) {
+        const tail = ' (' + suffix++ + ')';
+        name = base.slice(0, 60 - tail.length) + tail;
+      }
+      const geometry = open ? points.length >= 2 ? computeOpenTrack(points) : null : computeTrack(points);
+      const recovered = {
+        id: 'recovered-' + Date.now().toString(36), name, recoveredFrom: previousName,
+        updatedAt: new Date().toISOString(), nodes: points, ...(open && {building: true}),
+        stats: {len: Math.round(geometry?.totalLen ?? 0),
+          maxH: Math.round(Math.max(0, ...points.map(point => point.h)) * 10) / 10, count: points.length}
+      };
+      if (storeLib([recovered, ...lib])) {
+        toast('Previous autosave kept in the library as "' + name + '".', 6500);
+        return true;
+      }
+    }
+  } catch {}
+  toast('Previous autosave was left unchanged. Export JSON to keep this edit.', 6500);
+  return false;
+}
 function saveToLibrary() {
   if (building) { toast('the library shelves finished circuits - close the loop first.'); return; }
   const lib = loadLib();
@@ -4597,7 +4634,7 @@ function saveToLibrary() {
     nodes: structuredClone(nodes),
     stats: {len: Math.round(st.lengthM), maxH: Math.round(st.maxHeightM * 10) / 10, count: st.nodeCount}
   };
-  const existing = lib.findIndex(e => e.name === trackName);
+  const existing = lib.findIndex(e => !e.building && e.name === trackName);
   if (existing >= 0) { entry.id = lib[existing].id; lib[existing] = entry; }
   else lib.unshift(entry);
   if (!storeLib(lib)) return;
@@ -4618,9 +4655,11 @@ function renderLib() {
     div.innerHTML = '<img alt="track blueprint"><div class="nm"></div><div class="meta"></div>' +
       '<div class="row"><button data-act="open">open</button><button data-act="rename">rename</button>' +
       '<button data-act="dup">duplicate</button><button data-act="del" class="warn">delete</button></div>';
-    queueLibraryThumb(div.querySelector('img'), entry);
+    if (entry.building) div.querySelector('img').remove();
+    else queueLibraryThumb(div.querySelector('img'), entry);
     div.querySelector('.nm').textContent = entry.name;
-    div.querySelector('.meta').textContent = entry.stats.count + ' nodes - ' + entry.stats.len + ' m - tallest ' + entry.stats.maxH + ' m - saved ' + when;
+    div.querySelector('.meta').textContent = (entry.building ? 'open draft - ' : '') + entry.stats.count +
+      ' nodes - ' + entry.stats.len + ' m - tallest ' + entry.stats.maxH + ' m - saved ' + when;
     div.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
       const act = b.dataset.act;
       if (act === 'open') {
@@ -4636,7 +4675,7 @@ function renderLib() {
           return;
         }
         libArmId = null;
-        trackName = entry.name; nodes = structuredClone(entry.nodes); building = false; selected = Math.max(0, nodes.findIndex(n => n.station));
+        trackName = entry.name; nodes = structuredClone(entry.nodes); building = !!entry.building; selected = Math.max(0, nodes.findIndex(n => n.station));
         setMode('edit'); buildTrack(); resetHistory(); frameTrack();
         $('libraryScreen').classList.remove('open');
         toast('loaded "' + entry.name + '".');
@@ -4995,6 +5034,7 @@ function replaceShareHash(hash) {
   window.history.replaceState(null, '', url.href);
 }
 function persistDraft() {
+  if (activeShareHash && !preservePreviousAutosave()) return;
   if (!autosave() || !activeShareHash) return;
   if (location.hash === activeShareHash) replaceShareHash('');
   activeShareHash = '';

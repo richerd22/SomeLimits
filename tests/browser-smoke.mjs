@@ -918,17 +918,33 @@ try {
   await phone.reload();
   await phone.waitForFunction(()=>window.__slBooted);
   assert.equal(await phoneName.inputValue(),'Edited share','refresh keeps the edited share');
-  assert.equal(await phone.evaluate(()=>localStorage.getItem('somelimits-library-v1')),'[]');
+  const phoneLibrary=()=>phone.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-library-v1')));
+  const [recoveredClosed]=await phoneLibrary();
+  assert.equal(recoveredClosed.name,'Recovered draft: Unrelated local draft');
+  assert.deepEqual(recoveredClosed.nodes.map(({x,z,h})=>[x,z,h]),phoneBeforeFix.nodes.map(({x,z,h})=>[x,z,h]));
+  assert.ok(!recoveredClosed.building);
+  const openLocal={
+    name:'Unfinished local track',building:true,
+    nodes:[{x:17,z:-15,h:3,bank:0,lift:false,station:true},{x:18,z:5,h:13,bank:35,lift:false,station:false}]
+  };
+  await phone.evaluate(draft=>localStorage.setItem('somelimits-autosave-v1',JSON.stringify(draft)),openLocal);
   await phone.goto(sharedUrl);
   await phone.waitForFunction(()=>document.getElementById('toast').textContent.includes('as an unsaved copy'));
+  assert.deepEqual(await phoneDoc(),openLocal,'import leaves an unrelated open draft untouched');
   await phone.locator('#btnPanel').tap();
   await phone.locator('#btnSaveLib').tap();
   assert.equal(new URL(phone.url()).hash,'','saving also clears the share hash');
   await phone.reload();
   await phone.waitForFunction(()=>window.__slBooted);
   assert.equal(await phoneName.inputValue(),'Touch workshop','refresh keeps the explicitly saved share');
-  assert.equal(await phone.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-library-v1'))[0]?.name),'Touch workshop');
-  console.log('PASS shared coaster survives refresh without replacing local data until the user edits or saves');
+  const libAfterShare=await phoneLibrary();
+  assert.ok(libAfterShare.some(entry=>entry.name==='Touch workshop'));
+  assert.ok(libAfterShare.some(entry=>entry.name===recoveredClosed.name),'later recovery does not overwrite previous copies');
+  await phone.locator('#btnStartLibrary').tap();
+  const recoveredOpen=phone.locator('.libcard').filter({hasText:'Recovered draft: Unfinished local track'});
+  await recoveredOpen.getByRole('button',{name:'open',exact:true}).tap();
+  assert.deepEqual(await phoneDoc(),{...openLocal,name:'Recovered draft: Unfinished local track'});
+  console.log('PASS shared coaster survives refresh; first edit and library save preserve prior autosaves as recoverable drafts');
   assert.deepEqual(phoneErrors,[]);
   console.log('PASS 390x844 touch: Fix crawl with Undo, Speed colors, clipboard share, unsaved link import and invalid/oversized rejection');
   await phoneBuild.close();
