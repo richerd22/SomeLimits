@@ -9,8 +9,8 @@ import * as THREE from 'three';
 const html = readFileSync(new URL('../play/index.html', import.meta.url), 'utf8');
 const coreSource = html.match(/\/\* === CORE START === \*\/([\s\S]*?)\/\* === CORE END === \*\//)?.[1];
 assert.ok(coreSource, 'game core markers missing');
-const { PRESETS, computeTrack, sampleAt, createRide, stepRide, analyzeRide, tryRideFix, smoothLocalNodes, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft, proposeElement, shortestAngleDelta } =
-  new Function('THREE', coreSource + '\nreturn {PRESETS, computeTrack, sampleAt, createRide, stepRide, analyzeRide, tryRideFix, smoothLocalNodes, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft, proposeElement, shortestAngleDelta};')(THREE);
+const { PRESETS, computeTrack, sampleAt, createRide, stepRide, analyzeRide, tryRideFix, smoothLocalNodes, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft } =
+  new Function('THREE', coreSource + '\nreturn {PRESETS, computeTrack, sampleAt, createRide, stepRide, analyzeRide, tryRideFix, smoothLocalNodes, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft};')(THREE);
 
 // Exact point layout from the Nov 2026 playtest share link, including the 47.5m climb.
 const userNodes = [
@@ -30,8 +30,8 @@ const flatNodes = [
   {x:25,z:25,h:3,bank:0}
 ];
 
-function lap(nodes, physicalSpans = false) {
-  const track = computeTrack(nodes, physicalSpans);
+function lap(nodes) {
+  const track = computeTrack(nodes);
   const ride = createRide(track);
   const top = Math.max(...nodes.map(n => n.h));
   let firstLift = null, crest = null;
@@ -49,105 +49,6 @@ function lap(nodes, physicalSpans = false) {
 function near(actual, expected, tolerance, what) {
   assert.ok(Math.abs(actual - expected) <= tolerance,
     what + ': expected ' + expected + ' +/- ' + tolerance + ', got ' + actual);
-}
-
-{
-  const starter = PRESETS.oval;
-  const original = JSON.stringify(starter);
-  const base = computeTrack(starter);
-  for (const kind of ['hill', 'helix']) {
-    const result = proposeElement(starter, 0, true, kind, computeTrack, () => 0);
-    assert.ok(!result.error, kind + ': ' + result.error);
-    assert.equal(result.nodes[0], starter[0]);
-    assert.equal(result.nodes[result.selected + 1], starter[1]);
-    const {track} = lap(result.nodes, true);
-    assert.ok(track.curve.getTangent(0).dot(base.curve.getTangent(0)) > 0.999);
-    assert.ok(track.curve.getTangent((result.selected + 1) / result.nodes.length)
-      .dot(base.curve.getTangent(1 / starter.length)) > 0.999, kind + ' exit tangent');
-    const inserted = result.nodes.slice(1, result.selected + 1);
-    assert.ok(inserted.some(n => n.h > 5), kind + ' has a real rise');
-    const spans = track.samples.map((_, i) =>
-      Math.floor(track.curve.getUtoTmapping(i / (track.samples.length - 1)) * result.nodes.length) % result.nodes.length);
-    const isClimb = i => spans[i] === result.selected + 1 || spans[i] === result.selected + 2;
-    const climb = track.samples.filter((_, i) => isClimb(i));
-    assert.ok(climb.length > 0 && climb.every(s => s.lift), kind + ' retains the lift on the Starter climb');
-    assert.ok(climb.every(s => s.up.y > 0), kind + ' exits upright through the climb');
-    assert.ok(track.samples.every((s, i, samples) => i === 0 || s.up.dot(samples[i - 1].up) > 0),
-      kind + ' never flips between neighboring frames');
-    assert.deepEqual(track.samples[0].up, track.samples.at(-1).up, kind + ' has a continuous seam');
-    assert.ok(track.samples.every((s, i) => !s.lift || isClimb(i)),
-      kind + ' does not move its lift to another span');
-    if (kind === 'helix') {
-      const shared = decodeCoaster(encodeCoaster('Helix', result.nodes, true));
-      assert.equal(shared.physicalSpans, true);
-      assert.deepEqual(computeTrack(shared.nodes, shared.physicalSpans).samples, track.samples);
-    }
-    const rotated = starter.map(({x, z, ...node}) => ({...node, x: -z, z: x}));
-    const other = proposeElement(rotated, 0, true, kind, computeTrack, () => 0);
-    other.nodes.slice(1, other.selected + 1).forEach((n, i) => {
-      near(n.x, -inserted[i].z, 1e-8, kind + ' rotated X');
-      near(n.z, inserted[i].x, 1e-8, kind + ' rotated Z');
-    });
-    console.log('PASS ' + kind + ' inserts tangent to the Starter loop, rotates with its heading, and rides back to the station');
-  }
-  assert.match(proposeElement(starter, 0, true, 'hill', computeTrack, () => 2.3).error, /ground/);
-  assert.match(proposeElement(starter, 3, true, 'helix', computeTrack, () => 0).error, /reach the next point/);
-  assert.equal(JSON.stringify(starter), original);
-  const inclined = [{...starter[0]}, {...starter[1], h: 13}, ...starter.slice(2)];
-  const splitLift = proposeElement(inclined, 0, true, 'hill', computeTrack, () => 0);
-  assert.ok(splitLift.nodes.slice(0, splitLift.selected + 1).every(n => n.lift), 'splitting an Auto climb retains its chain');
-  assert.equal(inclined[0].lift, undefined, 'the original Auto span is untouched');
-  console.log('PASS Hill and Helix keep the original Starter climb powered and upright');
-}
-
-{
-  const setups = {...PRESETS, starter: structuredClone(PRESETS.oval)};
-  for (const [name, original] of Object.entries(setups)) {
-    const baseline = computeTrack(original);
-    const existingInversions = new Set(baseline.samples.flatMap((s, i) =>
-      name === 'loop' && s.up.y <= 0
-        ? [Math.floor(baseline.curve.getUtoTmapping(i / (baseline.samples.length - 1)) * original.length)]
-        : []));
-    for (const kind of ['hill', 'helix']) {
-      const result = proposeElement(original, 0, true, kind, computeTrack, () => 0);
-      assert.ok(!result.error, name + ' ' + kind + ': ' + result.error);
-      for (let point = 1; point <= result.selected; point++) {
-        for (const delta of [-2, -1, 1, 2]) {
-          const label = `${name} ${kind}, point ${point} nudged ${delta} m`;
-          const nodes = result.nodes.map((n, i) => i === point
-            ? {...n, h: THREE.MathUtils.clamp(Math.round((n.h + delta) * 10) / 10, 1, 80)} : n);
-          const track = computeTrack(nodes, true);
-          const unbanked = computeTrack(nodes.map(n => ({...n, bank: 0})), true);
-          for (const [i, sample] of track.samples.entries()) {
-            const span = sample.nodeSeg - result.selected;
-            if (span <= 0 || existingInversions.has(span)) continue;
-            assert.ok(unbanked.samples[i].up.y > 0, label + ' inverted the frame on original span ' + span);
-            if (Math.abs(shortestAngleDelta(0, sample.bankDeg)) < 90)
-              assert.ok(sample.up.y > 0, label + ' inverted the ride on original span ' + span);
-          }
-          assert.ok(track.samples.every((s, i, samples) => i === 0 || s.up.dot(samples[i - 1].up) > 0),
-            label + ' produced an abrupt frame flip');
-          if (existingInversions.size)
-            assert.ok(track.samples.some(s => existingInversions.has(s.nodeSeg - result.selected) && s.up.y < -0.5),
-              label + ' removed the original loop inversion');
-        }
-      }
-    }
-  }
-  console.log('PASS nudging every Hill and Helix point by ±1 and ±2 m keeps untouched frames upright, except existing inversions');
-}
-
-{
-  for (const segment of ['booster','lift','brakes','normal']) {
-    const configured = [{...PRESETS.oval[0], segment, ...(segment === 'booster' && {boosterKmh: 47})},
-      ...PRESETS.oval.slice(1)];
-    const {nodes, selected} = proposeElement(configured, 0, true, 'hill', computeTrack, () => 0);
-    const affected = computeTrack(nodes).samples.filter(s => s.span <= selected);
-    assert.ok(affected.length > 0);
-    assert.ok(affected.every(s => s.override === segment), segment + ' must cover every piece of the split span');
-    if (segment === 'booster') assert.ok(affected.every(s => s.boost === 47 / 3.6), 'split Booster keeps its target');
-  }
-  console.log('PASS splitting a configured span preserves its type and Booster speed across the full insert');
 }
 
 /* Round 17 restored the sacred ride integrator and deliberately changed

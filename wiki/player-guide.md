@@ -100,7 +100,6 @@ On small screens the panels stack. It still works, it is just taller.
 - Once the circuit is closed, a short pre-ride simulation checks for sustained minimum-speed crawling and extreme vertical or lateral G. Highlighted spans are pink; tap the warning count in the guide to open the list and jump to affected points. Tap **Fix** to try a 25 km/h Booster for a crawl, or Smooth for a G-force warning. If the preview cannot verify the warning is gone, the track stays unchanged. Successful fixes take one Undo to revert. This is a gameplay hint, not a real-world safety check.
 - **Speed colors** uses the same preview to color the closed circuit from slow (blue) to fast (yellow) in TOP, SIDE, and the linked drawing. It's off by default; turn it off again to see the normal segment colors. If the preview exceeds four minutes, the guide marks warnings partial and does not show a speed map or Booster speed estimate.
 - **Smooth** moves the selected point and its immediate neighbors partway toward their surrounding height and bank values without moving them sideways. Undo reverses the entire change.
-- **Add element**, in the Simple Inspector, inserts a Hill or Helix (360° turn) after the selected point. The insert follows the local heading and rejoins the next point in the original direction; at the end of an open draft it extends the track instead. Height follows the existing grade with the element rising above it. If the span is too short or steep, or if the insert would hit the ground, the editor explains why and leaves the track alone. Try a longer, gentler span or raise the track. After insertion, banks and lifts follow the actual spans instead of the legacy equal-length sections. The added points are editable, warnings update on a closed circuit, and one Undo removes the insert and restores the previous mapping.
 
 ### Inversions
 
@@ -174,7 +173,7 @@ Share links and JSON are the two real sharing formats. A screenshot is a picture
 No, and that is the point. Original code, original assets, a similar relaxed building feel. Not affiliated with NoLimits.
 
 **Does it have loops from a menu?**
-Yes. Select an eligible span and use **Add element** in the Inspector. You can still draw your own: see Inversions, above, or pull apart the Looper preset for a working example.
+No. You are the menu. A vertical loop is points stacked in a circle over the same ground; a corkscrew is banking set 0, 120, -120, 0 across four points. See Inversions, above - and the Looper preset is a working loop you can pull apart.
 
 **Where are my saves?**
 In your browser, nowhere else. localStorage, on that device. No sync, no cloud, no account. Export JSON for anything you would be sad to lose.

@@ -65,13 +65,11 @@ function el(){return {disabled:false,checked:true,value:44,textContent:'previous
 function runPanel(panelNodes) {
  const els={name:el(),idx:el(),h:el(),b:el(),hVal:el(),bVal:el(),
             segment:el(),station:el(),seg:el()};
- const del=el(), smooth=el(), boost=el(), elementPicker=el(), addElement=el();let continued=0;
+ const del=el(), smooth=el(), boost=el();let continued=0;
  const select=0, building=true, trackName='new coaster';
  const $=id=>{
    if(id==='btnDel')return del;
    if(id==='btnSmooth')return smooth;
-   if(id==='selElement')return elementPicker;
-   if(id==='btnAddElement')return addElement;
    if(id==='boosterOptions'||id==='inpBoosterSpeed')return boost;
    throw Error('unexpected element '+id);
  };
@@ -80,7 +78,7 @@ function runPanel(panelNodes) {
    'syncPrimaryTangentAvailability','boosterSpeed',panelSrc+'\nreturn syncPanel;')(
    panelNodes,select,els,trackName,building,()=>continued++,$,null,{},null,null,()=>{},()=>25);
  syncPanel();
- return {els,del,smooth,boost,elementPicker,addElement,continued};
+ return {els,del,smooth,boost,continued};
 }
 const empty=runPanel([]);
 assert.equal(empty.els.name.value,'new coaster','empty draft name must refresh');
@@ -92,8 +90,6 @@ assert.equal(Number(empty.els.h.value),3);
 assert.equal(Number(empty.els.b.value),0);
 assert.equal(empty.els.segment.value,'auto');
 assert.equal(empty.smooth.disabled,true);
-assert.equal(empty.elementPicker.disabled,true);
-assert.equal(empty.addElement.disabled,true);
 assert.equal(empty.boost.hidden,true);
 assert.equal(empty.els.station.checked,false);
 for(const key of ['h','b','segment','station'])assert.equal(empty.els[key].disabled,true,key+' must be disabled with no node');
@@ -110,8 +106,6 @@ assert.equal(lone.els.segment.value,'auto','old saves default to Auto');
 assert.equal(lone.els.station.disabled,true,'building station role remains locked');
 assert.equal(lone.els.station.checked,true);
 assert.equal(lone.del.disabled,false);
-assert.equal(lone.elementPicker.disabled,false);
-assert.equal(lone.addElement.disabled,false);
 assert.ok(script.includes("if (!els.station.checked) {"),'do not allow user to uncheck sole station');
 assert.ok(script.includes("els.station.checked = true;"),'UI should restore checkbox');
 console.log('PASS: empty-draft controls cleared/disabled, lone station controls restored, exactly one station on reassignment');

@@ -72,8 +72,7 @@
   #trackLegend{margin-top:7px}
   #trackLegend .legendTypes{display:flex;gap:3px;font-size:9px}
   #trackLegend .key{display:inline-block;width:6px;height:6px;margin-right:2px;border-radius:2px}
-  #selSegment,#selElement{display:block;background:#1a2330;color:#dfe6ee;border:1px solid #33445a;border-radius:3px;padding:5px 7px;font:inherit}
-  #selSegment{width:100%;margin-top:3px}
+  #selSegment{display:block;width:100%;margin-top:3px;background:#1a2330;color:#dfe6ee;border:1px solid #33445a;border-radius:3px;padding:5px 7px;font:inherit}
   #toast{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:#141c26;border:1px solid #C6FF00;color:#dfe6ee;border-radius:4px;padding:8px 14px;font-size:12px;z-index:60;display:none}
   #hLabel{position:absolute;transform:translate(-50%,-100%);background:#141c26;border:1px solid #e8720c;color:#ffd9ae;border-radius:3px;padding:2px 7px;font-size:12px;z-index:6;display:none;pointer-events:none;white-space:nowrap}
   .overlay{position:fixed;inset:0;background:rgba(5,8,12,.82);z-index:50;display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
@@ -276,13 +275,6 @@
     <button id="btnAdd" title="At the end: extend. Between nodes: refine by inserting directly ON the existing spline.">+ node</button>
     <button id="btnSmooth" type="button" title="Ease this point and its neighbors toward a smoother height and bank">Smooth</button>
     <button id="btnDel" class="warn">delete node</button>
-  </div>
-  <div class="row" style="margin-top:7px">
-    <select id="selElement" aria-label="Track element">
-      <option value="hill">Hill</option>
-      <option value="helix">Helix (360° turn)</option>
-    </select>
-    <button id="btnAddElement" type="button">Add element</button>
   </div>
   <details id="sectionOptions" style="margin-top:9px;display:none" data-advanced>
     <summary style="cursor:pointer;color:#bdd2e6">next section dimensions (advanced)</summary>
@@ -526,7 +518,6 @@
       <li><b>TOP</b> clicks keep the last point's height. <b>SIDE</b> clicks set height and keep the hidden coordinate; drag points in SIDE to make hills. <b>Advanced</b> reveals FRONT, 3D and precision tools. FRONT also sets height; 3D ground clicks in a draft place points at 3 m. In 3D, drag a lime point sideways to move it or up/down to raise it; the orange cap and height slider let you change height directly.</li>
       <li><b>Track after this point</b> sets the outgoing span. <b>Auto</b> adds a lift on climbs of 8 m or more and brakes before the station. <b>Lift</b> adds an uphill chain, <b>Brakes</b> slow the train, and <b>Normal</b> adds neither. Purple <b>Booster</b> tires accelerate toward the selected speed (25 km/h by default), including on flat track. Without power, flat track can rely on the minimum-speed assist.</li>
       <li>On a closed circuit, pink warnings mark sustained crawling or extreme G. Open the warning list and use <b>Fix</b> to try a 25 km/h Booster or Smooth. If the preview can't verify the fix, your track stays unchanged. Undo restores a successful fix. You can also use <b>Smooth</b> directly on a selected point and its neighbors.</li>
-      <li>In the Inspector, choose Hill or Helix (360° turn) and press <b>Add element</b>. It follows the selected span or extends the open end. A span without enough space or ground clearance stays unchanged. One Undo removes the whole insert.</li>
       <li><b>Speed colors</b> paints the preview's predicted speeds in TOP, SIDE, and the linked drawing: blue is slow and yellow is fast. Turn it off to see segment colors again. Partial previews don't show a speed map.</li>
       <li>on a closed circuit, <b>double-click</b> the rail to insert a point, or click empty TOP/3D ground to insert a point into the closest section. Banking past +/-90 degrees rolls the train over - rolls are banking, loops are shapes (next section).</li>
       <li><b>drag the blue grip</b> around the selected node to bank it - the grip rides a ring around the point on the end of a bar, sitting wherever the current bank has rolled it; pull it around and the track rolls with your hand, degrees floating by the point. <b>shift-drag</b> (or right-drag) a node sideways does the same thing the old way, and the slider drives the same number; all three stay in sync.</li>
@@ -537,7 +528,7 @@
     <ul>
       <li><b>a vertical loop is a shape, not a setting:</b> run straight, then stack points over the same ground in a circle - up one side, across the top, down the other, out the bottom. points may share a ground spot when their heights differ; the stacking is the technique, not a mistake. the <b>looper</b> preset is one, ready to ride and pull apart.</li>
       <li><b>the loop spends the drop:</b> keep the loop's top well below your highest point. the train pays for every metre of loop out of the fall before it - a loop nearly as tall as your lift ends with the train crawling over the top at walking pace. smaller loop or taller hill: those are the only fixes, same as the real ones.</li>
-      <li><b>a corkscrew is banking:</b> to make one by hand, set four points in a row to 0, 120, -120, 0 degrees. the blend wraps the short way round, so after 120 the roll keeps turning the same direction through -120 instead of unwinding - one full roll.</li>
+      <li><b>a corkscrew is banking:</b> set four points in a row to 0, 120, -120, 0 degrees. the blend wraps the short way round, so after 120 the roll keeps turning the same direction through -120 instead of unwinding - one full roll, no menu involved.</li>
     </ul>
     <h3>riding</h3>
     <ul>
@@ -819,74 +810,14 @@ function arcOfPoint(samples, target, frac, closed, totalLen) {
   return closed ? ((s % totalLen) + totalLen) % totalLen : s;
 }
 
-function anchoredTrackFrames(tans, fallback) {
-  const count = tans.length - 1;
-  const worldUp = new THREE.Vector3(0, 1, 0);
-  const nearVertical = Math.cos(Math.PI / 6);
-  const anchor = [];
-  const frames = [];
-  for (let i = 0; i < count; i++) {
-    const tan = tans[i];
-    if (Math.abs(tan.y) <= nearVertical) {
-      anchor.push(i);
-      frames[i] = worldUp.clone().addScaledVector(tan, -tan.y).normalize();
-    }
-  }
-  if (!anchor.length) return fallback;
-
-  // Carry the signed reference through steep arcs, where projecting world up
-  // can hide an inversion or swing sharply as the tangent passes vertical.
-  const bridges = [];
-  const q = new THREE.Quaternion();
-  for (let k = 0; k < anchor.length; k++) {
-    const start = anchor[k], end = anchor[k + 1] ?? anchor[0] + count;
-    if (end === start + 1) continue;
-    let up = frames[start].clone();
-    for (let j = start + 1; j <= end; j++) {
-      const i = j % count;
-      up = up.clone().applyQuaternion(q.setFromUnitVectors(tans[(j - 1) % count], tans[i]));
-      if (j < end) frames[i] = up;
-    }
-    bridges.push({start, end, up, reverses: up.dot(frames[end % count]) < 0});
-  }
-
-  // Only invert between the two legs of a geometric loop. An isolated
-  // steep turn must not change the reference for the rest of the circuit.
-  const inverted = new Uint8Array(count);
-  for (let k = 0; k < bridges.length && bridges.length > 1; k++) {
-    const entry = bridges[k], exit = bridges[(k + 1) % bridges.length];
-    if (!entry.reverses || !exit.reverses ||
-        tans[(entry.start + 1) % count].y <= 0 || tans[(exit.start + 1) % count].y >= 0) continue;
-    const topEnd = exit.start < entry.end ? exit.start + count : exit.start;
-    for (let i = entry.end; i <= topEnd; i++) inverted[i % count] = 1;
-  }
-
-  const cross = new THREE.Vector3();
-  for (const {start, end, up} of bridges) {
-    const i = start % count, j = end % count, target = frames[j];
-    const sign = inverted[i] ? -1 : 1;
-    const relativeSign = inverted[i] === inverted[j] ? 1 : -1;
-    const twist = Math.atan2(cross.crossVectors(up, target).dot(tans[j]) * relativeSign,
-      up.dot(target) * relativeSign);
-    for (let k = start + 1; k < end; k++) {
-      const index = k % count;
-      frames[index].applyAxisAngle(tans[index], twist * (k - start) / (end - start)).multiplyScalar(sign);
-    }
-  }
-  for (const i of anchor) if (inverted[i]) frames[i].negate();
-  frames[count] = frames[0].clone();
-  return frames;
-}
-
 /* Build the sampled track: closed Catmull-Rom, parallel-transport
    (rotation-minimizing) frames, banking rolled on top. */
-function computeTrack(nodes, physicalSpans = false) {
+function computeTrack(nodes) {
   const N = nodes.length;
   const pts = nodes.map(n => new THREE.Vector3(n.x, n.h, n.z));
   const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal', 0.5);
   const pos = curve.getSpacedPoints(SAMPLES); // SAMPLES+1 pts, last == first
   const explicitSpans = nodes.some(n => segmentOverride(n.segment)) ? new Uint32Array(SAMPLES + 1) : null;
-  const mappedControls = physicalSpans ? new Float64Array(SAMPLES + 1) : null;
   /* height guardrail: the spline may bulge past its own segment's
      heights, but only a little. past ~1.5m of escape the bulge
      stops reading as "smooth" and starts reading as the track
@@ -902,7 +833,6 @@ function computeTrack(nodes, physicalSpans = false) {
     const t = curve.getUtoTmapping(i / SAMPLES);
     const seg = Math.min(Math.floor(t * N), N - 1);
     if (explicitSpans) explicitSpans[i] = i === SAMPLES ? 0 : seg;
-    if (mappedControls) mappedControls[i] = t * N;
     const lo = Math.min(nodes[seg].h, nodes[(seg + 1) % N].h) - 1.5;
     const hi = Math.max(nodes[seg].h, nodes[(seg + 1) % N].h) + 1.5;
     pos[i].y = THREE.MathUtils.clamp(pos[i].y, lo, hi);
@@ -912,7 +842,6 @@ function computeTrack(nodes, physicalSpans = false) {
     const a = pos[Math.max(0, i - 1)], b = pos[Math.min(SAMPLES, i + 1)];
     tans.push(b.clone().sub(a).normalize());
   }
-  if (physicalSpans) tans[0] = tans[SAMPLES] = pos[1].clone().sub(pos[SAMPLES - 1]).normalize();
   // parallel transport of an up vector around the loop
   const worldUp = new THREE.Vector3(0, 1, 0);
   let up0 = worldUp.clone().addScaledVector(tans[0], -worldUp.dot(tans[0]));
@@ -932,21 +861,22 @@ function computeTrack(nodes, physicalSpans = false) {
   for (let i = 0; i <= SAMPLES; i++) {
     transported[i].applyAxisAngle(tans[i], seamTwist * (i / SAMPLES));
   }
-  const frames = physicalSpans ? anchoredTrackFrames(tans, transported) : transported;
   const stIdx = Math.max(0, nodes.findIndex(n => n.station));
   const samples = [];
   let dist = 0;
   for (let i = 0; i <= SAMPLES; i++) {
     const p = pos[i % SAMPLES], tan = tans[i];
     if (i > 0) dist += pos[i].distanceTo(pos[i - 1]);
-    /* Legacy circuits keep the round-16 equal fractions and ride
-       fingerprints. Element-edited circuits attach controls to the
-       actual spans so adding closely spaced points cannot shift them. */
+    /* ROUND 17 REVERT (Grain): bank/lift attribution returns to the
+       round-16 baseline arc fraction. ChatGPT's true-curve-parameter
+       attribution (perf/cache-arc + lift branch) silently widened the
+       lift zone (225 -> 272 of 900 classic samples) and cut the classic
+       lap 47.8s -> 36.7s on its own - a fingerprint change hiding inside
+       a 'perf' change. Proven in the 2026-11-27 audit. */
     const f = (i / SAMPLES) * N;
-    const controlF = mappedControls?.[i] ?? f;
-    const i0 = Math.floor(controlF) % N, i1 = (i0 + 1) % N;
-    const bankDeg = bankAt(nodes, controlF);
-    const up = frames[i].clone().applyAxisAngle(tan, -THREE.MathUtils.degToRad(bankDeg)).normalize();
+    const i0 = Math.floor(f) % N, i1 = (i0 + 1) % N;
+    const bankDeg = bankAt(nodes, f);
+    const up = transported[i].clone().applyAxisAngle(tan, -THREE.MathUtils.degToRad(bankDeg)).normalize();
     const side = new THREE.Vector3().crossVectors(up, tan).normalize();
     const climb = nodes[i1].h - nodes[i0].h;
     const span = explicitSpans?.[i];
@@ -1169,85 +1099,22 @@ function analyzeRide(track, nodeCount) {
     stoppedAtStation: ride.finished && !ride.running && ride.s === track.stationS && ride.v === 0};
 }
 
-function tryRideFix(nodes, span, issue, physicalSpans = false) {
+function tryRideFix(nodes, span, issue) {
   if (!nodes[span] || !WARNING_RULES.some(rule => rule.label === issue)) return null;
   const next = structuredClone(nodes);
   if (issue === CRAWL_WARNING) {
     next[span].segment = 'booster';
     next[span].boosterKmh = boosterSpeed();
   } else if (!smoothLocalNodes(next, span, true)) return null;
-  const candidate = computeTrack(next, physicalSpans);
+  const candidate = computeTrack(next);
   if (candidate.totalLen <= 0 || !Number.isFinite(candidate.totalLen)) return null;
   if (issue === CRAWL_WARNING) {
-    const original = computeTrack(nodes, physicalSpans);
+    const original = computeTrack(nodes);
     if (candidate.samples.some((sm, i) => sm.span === span && sm.boost && original.samples[i].brake &&
         inStationBrakeRun(original.stationS, original.samples[i].s, original.totalLen))) return null;
   }
   const result = analyzeRide(candidate, next.length);
   return result.stoppedAtStation && !result.bySpan.get(span)?.has(issue) ? next : null;
-}
-
-const ELEMENT_WIDTHS = {hill: 12, helix: 20};
-function proposeElement(list, index, closed, kind, compute, groundAt) {
-  const start = list[index];
-  const minWidth = Object.hasOwn(ELEMENT_WIDTHS, kind) ? ELEMENT_WIDTHS[kind] : null;
-  if (!start || !minWidth) return {error: 'Select a point and an element first.'};
-  const next = list[closed ? (index + 1) % list.length : index + 1];
-  const previous = list[index - 1];
-  const dx = next ? next.x - start.x : previous ? start.x - previous.x : 0;
-  const dz = next ? next.z - start.z : previous ? start.z - previous.z : -1;
-  const heading = Math.hypot(dx, dz);
-  const rise = next ? next.h - start.h : previous ? start.h - previous.h : 0;
-  const grade = rise / heading;
-  const run = next ? heading : 30;
-  const noRoom = {error: next ? 'Not enough room to reach the next point. Try a longer, gentler span.' :
-    'This end is too steep or has no heading. Add a gentler point first.'};
-  if (!(run >= minWidth) || !Number.isFinite(grade) || Math.abs(grade) > 0.6) return noRoom;
-  const ux = dx / heading, uz = dz / heading;
-  const width = Math.min(run, 36);
-  const offset = (run - width) / 2;
-  const endBank = next?.bank ?? start.bank;
-  const outgoing = next ? segmentFields(start) : {};
-  const splitChain = next && !outgoing.segment && (!!start.lift || rise >= 8);
-  const first = splitChain && !start.lift ? {...start, lift: true} : start;
-  const points = [];
-  const add = (fraction, height = 0, side = 0, bankOffset = 0) => {
-    const along = offset + width * fraction;
-    const bank = lerpAngleDeg(start.bank, endBank, along / run) + bankOffset;
-    points.push({x: start.x + ux * along - uz * side,
-      z: start.z + uz * along + ux * side,
-      h: start.h + grade * along + height, bank: (bank + 540) % 360 - 180,
-      ...outgoing, ...(splitChain && {lift: true})});
-  };
-  add(0.05);
-  const count = kind === 'hill' ? 8 : 16;
-  for (let i = 0; i <= count; i++) {
-    const t = i / count, a = 2 * Math.PI * t;
-    const ease = t * t * (3 - 2 * t);
-    const swell = Math.sin(Math.PI * t) ** 2;
-    if (kind === 'hill') add(0.16 + 0.68 * t, width * 0.23 * swell);
-    else add(0.16 + 0.50 * t + 0.19 * Math.sin(a), width * 0.23 * ease, width * 0.19 * (1 - Math.cos(a)), -30 * swell);
-  }
-  if (kind === 'helix') add(0.81, width * 0.115);
-  add(0.95);
-  if (!next) add(1);
-  if (points.some(p => Math.abs(p.x) > 150 || Math.abs(p.z) > 150 || p.h > 120))
-    return {error: 'This element would run outside the building area.'};
-  const joined = [start, ...points, ...(next ? [next] : [])];
-  if (joined.slice(1).some((p, i) => Math.hypot(p.x - joined[i].x, p.h - joined[i].h, p.z - joined[i].z) < 0.1))
-    return noRoom;
-  const nodes = [...list.slice(0, index), first, ...points, ...list.slice(index + 1)];
-  const proposed = compute(nodes);
-  const last = index + points.length + (next ? 1 : 0);
-  const spans = closed ? nodes.length : nodes.length - 1;
-  const clearsGround = (x, h, z) => h >= groundAt(x, z, nodes) + 1;
-  if (joined.some(p => !clearsGround(p.x, p.h, p.z)) ||
-      proposed.samples.some(({pos}, i) => {
-        const span = Math.floor(proposed.curve.getUtoTmapping(i / SAMPLES) * spans);
-        return span >= index && span < last && !clearsGround(pos.x, pos.y, pos.z);
-      }))
-    return {error: 'This element would hit the ground. Raise this part of the track first.'};
-  return {nodes, selected: index + points.length};
 }
 
 /* Expose what the physics actually did on the lap, not an estimate
@@ -1274,10 +1141,7 @@ function lapInsight(ride) {
 }
 
 /* ---------------- formats: json / csv / share link ---------------- */
-function mappingFields(physicalSpans) {
-  return physicalSpans === true ? {physicalSpans: true} : {};
-}
-function serializeCoaster(name, nodes, physicalSpans) {
+function serializeCoaster(name, nodes) {
   /* export the sanitized form: every node carrying the same keys
      in the same order. import sanitizes anyway, so without this
      an export -> import -> export round-trip quietly changed the
@@ -1285,12 +1149,12 @@ function serializeCoaster(name, nodes, physicalSpans) {
      canonical out, canonical in - the round-trip is a fixed
      point. (round-7 audit catch.) */
   const clean = sanitizeNodes(nodes);
-  return JSON.stringify({app: 'somelimits', version: 1, name, nodes: clean || nodes, ...mappingFields(physicalSpans)}, null, 1);
+  return JSON.stringify({app: 'somelimits', version: 1, name, nodes: clean || nodes}, null, 1);
 }
-function serializeDraft(name, nodes, physicalSpans) {
+function serializeDraft(name, nodes) {
   return JSON.stringify({
     app: 'somelimits', version: 1, name: String(name || 'new coaster').slice(0, 60),
-    building: true, nodes: sanitizeDraftNodes(nodes), ...mappingFields(physicalSpans)
+    building: true, nodes: sanitizeDraftNodes(nodes)
   }, null, 1);
 }
 function parseCoasterJSON(text) {
@@ -1298,13 +1162,12 @@ function parseCoasterJSON(text) {
   /* An open draft with four or more nodes must still import as open. */
   if (data && data.app === 'somelimits' && data.building === true) {
     const draft = sanitizeDraftNodes(data.nodes);
-    return draft && {name: String(data.name || 'new coaster').slice(0, 60), nodes: draft, building: true,
-      ...mappingFields(data.physicalSpans)};
+    return draft && {name: String(data.name || 'new coaster').slice(0, 60), nodes: draft, building: true};
   }
   if (Array.isArray(data)) { const n = sanitizeNodes(data); return n && {name: 'imported coaster', nodes: n}; }
   if (data && Array.isArray(data.nodes)) {
     const n = sanitizeNodes(data.nodes);
-    return n && {name: String(data.name || 'imported coaster').slice(0, 60), nodes: n, ...mappingFields(data.physicalSpans)};
+    return n && {name: String(data.name || 'imported coaster').slice(0, 60), nodes: n};
   }
   return null;
 }
@@ -1340,9 +1203,9 @@ function parseCSV(text) {
   nodes[low].station = true;
   return sanitizeNodes(nodes);
 }
-function encodeCoaster(name, nodes, physicalSpans) {
+function encodeCoaster(name, nodes) {
   const clean = sanitizeNodes(nodes);   // canonical form, same as serializeCoaster
-  const json = JSON.stringify({name, nodes: clean || nodes, ...mappingFields(physicalSpans)});
+  const json = JSON.stringify({name, nodes: clean || nodes});
   const bytes = new TextEncoder().encode(json);
   let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -1357,7 +1220,7 @@ function decodeCoaster(str) {
     const data = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(bytes));
     const n = data && sanitizeNodes(data.nodes);
     return n && n.length === data.nodes.length ?
-      {name: String(data.name || 'shared coaster').slice(0, 60), nodes: n, ...mappingFields(data.physicalSpans)} : null;
+      {name: String(data.name || 'shared coaster').slice(0, 60), nodes: n} : null;
   } catch { return null; }
 }
 /* === CORE END === */
@@ -1366,7 +1229,6 @@ function decodeCoaster(str) {
    APP - rendering, editor, ride, library, exports
    ================================================================ */
 let nodes = structuredClone(PRESETS.classic);
-let physicalSpans = false;
 let trackName = 'classic circuit';
 let selected = 0;
 let mode = 'edit';           // 'edit' | 'ride'
@@ -2231,7 +2093,7 @@ function renderRideWarnings() {
   trackGroup.add(warningRibbon);
 }
 function syncRideWarnings() {
-  const key = building ? '' : JSON.stringify([physicalSpans, nodes]);
+  const key = building ? '' : JSON.stringify(nodes);
   if (key !== warningKey) {
     warningKey = key;
     clearTimeout(warningTimer);
@@ -2254,7 +2116,7 @@ function buildTrack() {
   cancelTrackPreview();
   rebuildPlotDistanceIndex();
   if (building && nodes.length < 2) { buildLoneStation(); return; }
-  track = building ? computeOpenTrack(nodes) : computeTrack(nodes, physicalSpans);
+  track = building ? computeOpenTrack(nodes) : computeTrack(nodes);
   const hasLift = track.samples.some(s => s.lift);
   if (prevLiftSeen === false && hasLift && gestureActive &&
       performance.now() > liftToastMutedUntil) {
@@ -3187,7 +3049,6 @@ function closeLoop() {
 function addStarterLoop() {
   if (mode !== 'edit' || !building || nodes.length) return;
   nodes = structuredClone(PRESETS.oval);
-  physicalSpans = false;
   selected = 0;
   building = false;
   buildTrack();
@@ -3385,7 +3246,7 @@ $('btnCloseCircuit').addEventListener('click', () => {
 $('btnStarterLoop').addEventListener('click', addStarterLoop);
 function applyRideFix(span, issue) {
   if (mode !== 'edit' || building || !warningResult?.bySpan.get(span)?.has(issue)) return;
-  const next = tryRideFix(nodes, span, issue, physicalSpans);
+  const next = tryRideFix(nodes, span, issue);
   if (next) {
     selected = span;
     commit(next);
@@ -3544,7 +3405,7 @@ let history = [], hIndex = -1;
    share link, NL2 CSV and JSON export document schemas stay untouched.
    Otherwise undoing then redoing a DROP leaves the selection on the
    penultimate point and the next arrow edits the wrong control node. */
-function snapshot(nextNodes) { return {name: trackName, nodes: structuredClone(nextNodes), building, selected, physicalSpans}; }
+function snapshot(nextNodes) { return {name: trackName, nodes: structuredClone(nextNodes), building, selected}; }
 function commit(nextNodes = nodes, persist = true) {
   history = history.slice(0, hIndex + 1);
   history.push(snapshot(nextNodes));
@@ -3557,7 +3418,6 @@ function commit(nextNodes = nodes, persist = true) {
 function applyState(st) {
   trackName = st.name; nodes = structuredClone(st.nodes);
   building = !!st.building;
-  physicalSpans = st.physicalSpans;
   selected = nodes.length ?
     THREE.MathUtils.clamp(Number.isInteger(st.selected) ? st.selected : selected, 0, nodes.length - 1) : 0;
   liftToastMutedUntil = performance.now() + 2500; // a restored lift is not a newborn lift
@@ -3600,7 +3460,7 @@ const AUTOSAVE_WARNING = 'autosave failed - export JSON before closing this tab.
 let autosaveFailed = false;
 function autosave() {
   try {
-    localStorage.setItem('somelimits-autosave-v1', JSON.stringify({name: trackName, nodes, building, ...mappingFields(physicalSpans)}));
+    localStorage.setItem('somelimits-autosave-v1', JSON.stringify({name: trackName, nodes, building}));
     if (autosaveFailed) {
       autosaveFailed = false;
       if (els.saveMsg.textContent === AUTOSAVE_WARNING) els.saveMsg.textContent = 'autosave working again.';
@@ -3638,7 +3498,6 @@ function syncPanel() {
   $('boosterOptions').hidden = n?.segment !== 'booster';
   $('inpBoosterSpeed').value = boosterSpeed(n?.boosterKmh);
   $('btnSmooth').disabled = nodes.length < 2;
-  $('selElement').disabled = $('btnAddElement').disabled = !n;
   els.station.disabled = !n || building;
   $('btnDel').disabled = !n;
   if (els.x) { els.x.disabled = !n; els.z.disabled = !n; }
@@ -3862,24 +3721,6 @@ function addNode() {
   }
   buildTrack(); commit();
 }
-function addTrackElement() {
-  if (mode !== 'edit') return;
-  const picker = $('selElement');
-  const result = proposeElement(nodes, selected, !building, picker.value, building ? computeOpenTrack : list => computeTrack(list, true),
-    (x, z, list) => {
-      let distanceSq = Infinity;
-      for (let i = 0; i < list.length; i++)
-        distanceSq = Math.min(distanceSq, plotSegmentDistSq(list[i], list[(i + 1) % list.length], x, z));
-      return terrainHeightAt(x, z, Math.sqrt(distanceSq));
-    });
-  if (result.error) { toast(result.error, 4500); return; }
-  physicalSpans = true;
-  selected = result.selected;
-  commit(result.nodes);
-  buildTrack();
-  toast('Added ' + picker.selectedOptions[0].textContent + ' · Undo to revert.');
-}
-$('btnAddElement').addEventListener('click', addTrackElement);
 function deleteNode() {
   if (building) {
     /* building has no floor: points come back off one at a time,
@@ -4047,7 +3888,6 @@ document.querySelectorAll('[data-preset]').forEach(btn => btn.addEventListener('
     presetArmBtn = null; presetArmUntil = 0;
   }
   nodes = structuredClone(PRESETS[btn.dataset.preset]);
-  physicalSpans = false;
   liftToastMutedUntil = performance.now() + 2500; // a loaded lift is not a newborn lift
   building = false;
   trackName = PRESET_NAMES[btn.dataset.preset] || btn.dataset.preset;
@@ -4090,7 +3930,6 @@ function newDocument() {
     $('btnNew').textContent = '+ new coaster'; $('btnStartNew').textContent = '-> + new coaster';
   }
   nodes = [];
-  physicalSpans = false;
   building = true;
   trackName = 'new coaster';
   selected = 0;
@@ -4684,8 +4523,8 @@ const LIB_KEY = 'somelimits-library-v1';
    every coaster. Cache only while the page is open. */
 const libraryBlueprints = new Map();
 const MAX_LIBRARY_BLUEPRINTS = 40;
-function libraryDocument(entry) {
-  return entry.recoveredAutosave ? JSON.parse(entry.recoveredAutosave) : entry;
+function libraryNodes(entry) {
+  return entry.recoveredAutosave ? JSON.parse(entry.recoveredAutosave).nodes : entry.nodes;
 }
 function libraryBlueprint(entry) {
   const signature = entry.recoveredAutosave ?? JSON.stringify(entry.nodes);
@@ -4698,7 +4537,7 @@ function libraryBlueprint(entry) {
     return cached.src;
   }
   try {
-    const src = blueprint(libraryDocument(entry).nodes);
+    const src = blueprint(libraryNodes(entry));
     libraryBlueprints.delete(entry.id);
     libraryBlueprints.set(entry.id, {signature, src});
     if (libraryBlueprints.size > MAX_LIBRARY_BLUEPRINTS) {
@@ -4759,23 +4598,22 @@ function preservePreviousAutosave() {
     const previous = JSON.parse(raw);
     const open = !!previous?.building;
     const points = previous?.nodes;
-    if (validLocalNodes(points, open)) {
+    if (Array.isArray(points) && (open || points.length >= 4) &&
+        points.every(point => point && [point.x, point.z, point.h, point.bank].every(Number.isFinite))) {
       const previousName = String(previous.name || 'untitled coaster');
       const serialized = JSON.stringify(points);
-      const mapped = previous.physicalSpans === true;
-      if (previousName === trackName && open === building && mapped === physicalSpans &&
-          serialized === JSON.stringify(nodes)) return true;
+      if (previousName === trackName && open === building && serialized === JSON.stringify(nodes)) return true;
       const lib = loadLib();
       if (lib.some(entry => entry.recoveredAutosave === raw ||
           (!!entry.building === open && (entry.name === previousName || entry.recoveredFrom === previousName) &&
-          (entry.physicalSpans === true) === mapped && JSON.stringify(entry.nodes) === serialized))) return true;
+          JSON.stringify(entry.nodes) === serialized))) return true;
       const base = 'Recovered draft: ' + previousName;
       let name = base.slice(0, 60), suffix = 2;
       while (name === trackName || lib.some(entry => entry.name === name)) {
         const tail = ' (' + suffix++ + ')';
         name = base.slice(0, 60 - tail.length) + tail;
       }
-      const geometry = open ? points.length >= 2 ? computeOpenTrack(points) : null : computeTrack(points, mapped);
+      const geometry = open ? points.length >= 2 ? computeOpenTrack(points) : null : computeTrack(points);
       const recovered = {
         id: 'recovered-' + Date.now().toString(36), name, recoveredAutosave: raw,
         updatedAt: new Date().toISOString(), ...(open && {building: true}),
@@ -4798,7 +4636,6 @@ function saveToLibrary() {
   const entry = {
     id: Date.now().toString(36), name: trackName, updatedAt: new Date().toISOString(),
     nodes: structuredClone(nodes),
-    ...mappingFields(physicalSpans),
     stats: {len: Math.round(st.lengthM), maxH: Math.round(st.maxHeightM * 10) / 10, count: st.nodeCount}
   };
   const existing = lib.findIndex(e => !e.building && e.name === trackName);
@@ -4842,10 +4679,7 @@ function renderLib() {
           return;
         }
         libArmId = null;
-        const saved = libraryDocument(entry);
-        trackName = entry.name; nodes = structuredClone(saved.nodes); building = !!entry.building;
-        physicalSpans = saved.physicalSpans === true;
-        selected = Math.max(0, nodes.findIndex(n => n.station));
+        trackName = entry.name; nodes = structuredClone(libraryNodes(entry)); building = !!entry.building; selected = Math.max(0, nodes.findIndex(n => n.station));
         setMode('edit'); buildTrack(); resetHistory(); frameTrack();
         $('libraryScreen').classList.remove('open');
         toast('loaded "' + entry.name + '".');
@@ -4912,11 +4746,11 @@ $('btnExportJson').addEventListener('click', () => {
   if (building) {
     /* Unfinished work is still worth backing up. This is the
        rescue route when localStorage cannot accept another edit. */
-    download(fileSlug() + '.somelimits-draft.json', serializeDraft(trackName, nodes, physicalSpans), 'application/json');
+    download(fileSlug() + '.somelimits-draft.json', serializeDraft(trackName, nodes), 'application/json');
     toast('open draft exported. you can import it and keep building.');
     return;
   }
-  download(fileSlug() + '.somelimits.json', serializeCoaster(trackName, nodes, physicalSpans), 'application/json');
+  download(fileSlug() + '.somelimits.json', serializeCoaster(trackName, nodes), 'application/json');
 });
 $('btnExportCsv').addEventListener('click', () => {
   if (building) { toast('that exports a finished circuit - close the loop first.'); return; }
@@ -4932,7 +4766,7 @@ $('btnPng').addEventListener('click', () => {
 });
 $('btnShare').addEventListener('click', async () => {
   if (building) { toast('share links carry finished circuits - close the loop first.'); return; }
-  const payload = encodeCoaster(trackName, nodes, physicalSpans);
+  const payload = encodeCoaster(trackName, nodes);
   if (payload.length > MAX_SHARE_LENGTH) {
     toast('This coaster is too large for a share link. Export JSON instead.', 6500);
     return;
@@ -4953,7 +4787,6 @@ $('fileImp').addEventListener('change', e => {
     } catch {}
     if (parsed) {
       trackName = parsed.name; nodes = parsed.nodes; building = !!parsed.building;
-      physicalSpans = parsed.physicalSpans === true;
       selected = Math.max(0, nodes.findIndex(n => n.station));
       buildTrack(); resetHistory();
       if (building && nodes.length < 2) framePlot();
@@ -5225,7 +5058,6 @@ function openSharedTrack({shared, hash}) {
   activeShareHash = hash;
   trackName = shared.name;
   nodes = shared.nodes;
-  physicalSpans = shared.physicalSpans === true;
   building = false;
   selected = Math.max(0, nodes.findIndex(n => n.station));
   for (const id of ['titleScreen', 'lapScreen', 'libraryScreen', 'manualScreen'])
@@ -5259,7 +5091,6 @@ addEventListener('hashchange', () => {
         if (restored) {
           nodes = restored;
           building = open;
-          physicalSpans = auto.physicalSpans === true;
           trackName = String(auto.name || 'untitled coaster');
         }
       }

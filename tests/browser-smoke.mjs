@@ -149,39 +149,6 @@ try {
   assert.match(await step(),/TEST RIDE/);
   assert.equal(await rideButton.isEnabled(),true);
   assert.equal(await guide.locator('#selSegment').inputValue(),'auto');
-  const element = guide.locator('#selElement');
-  assert.deepEqual(await element.locator('option').evaluateAll(options=>options.map(o=>o.value)),['hill','helix']);
-  let mappedHelix;
-  for(const kind of ['hill','helix']){
-    await element.selectOption(kind);
-    await guide.locator('#btnAddElement').click();
-    const withElement=await guideState();
-    assert.ok(withElement.nodes.length>starter.nodes.length,kind+' inserts new points');
-    assert.equal(withElement.physicalSpans,true);
-    if(kind==='helix') mappedHelix=withElement;
-    if(screenshots && kind==='helix')
-      await guide.screenshot({path:path.join(screenshots,'somelimits-elements-desktop.png')});
-    await finishBrowserLap(guide);
-    await guide.locator('#btnLapEdit').click();
-    await guide.locator('#btnUndo').click();
-    assert.deepEqual(await guideState(),starter,kind+' restores the exact track in one Undo');
-    if(kind==='helix'){
-      await guide.locator('#btnRedo').click();
-      assert.deepEqual(await guideState(),withElement,'Redo restores the mapping as well as the nodes');
-      await guide.locator('#btnUndo').click();
-    }
-  }
-  await guide.locator('#btnNextNode').click();
-  await guide.locator('#btnNextNode').click();
-  await guide.locator('#btnNextNode').click();
-  await element.selectOption('helix');
-  await guide.locator('#btnAddElement').click();
-  await guide.locator('#toast').filter({hasText:'Not enough room to reach the next point'}).waitFor();
-  assert.deepEqual(await guideState(),starter);
-  await guide.locator('#btnPrevNode').click();
-  await guide.locator('#btnPrevNode').click();
-  await guide.locator('#btnPrevNode').click();
-  console.log('PASS desktop: each element rides a full Starter loop lap, Undo restores exactly, and a steep span is refused');
   await finishBrowserLap(guide);
   await guide.locator('#btnLapEdit').click();
   await guide.locator('#btnUndo').click();
@@ -447,36 +414,6 @@ try {
   assert.deepEqual(await guideState(),untouched);
   console.log('PASS warning Fix commits cleared high G in one Undo step and rolls back an unverifiable fix');
   console.log('PASS speed colors paint TOP, SIDE and the linked canvas; Off restores exact segment colors without an edit');
-  await guide.evaluate(doc=>localStorage.setItem('somelimits-autosave-v1',JSON.stringify(doc)),mappedHelix);
-  await guide.reload();
-  await guide.waitForFunction(()=>window.__slBooted);
-  assert.deepEqual(await guideState(),mappedHelix,'reload retains opt-in and geometry');
-  await guide.locator('#btnStartBuild').click();
-  await guide.locator('#btnSaveLib').click();
-  const libraryEntry=await guide.evaluate(name=>JSON.parse(localStorage.getItem('somelimits-library-v1'))
-    .find(entry=>entry.name===name),mappedHelix.name);
-  assert.equal(libraryEntry.physicalSpans,true);
-  await guidedDesktop.grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(baseURL).origin});
-  await guide.locator('#btnShare').click();
-  await guide.locator('#toast').filter({hasText:'share link copied'}).waitFor();
-  const mappedLink=await guide.evaluate(()=>navigator.clipboard.readText());
-  await guide.evaluate(doc=>localStorage.setItem('somelimits-autosave-v1',JSON.stringify(doc)),starter);
-  await guide.reload();
-  await guide.waitForFunction(()=>window.__slBooted);
-  assert.deepEqual(await guideState(),starter);
-  await guide.goto(mappedLink);
-  await guide.locator('#toast').filter({hasText:'as an unsaved copy'}).waitFor();
-  assert.deepEqual(await guideState(),starter,'opening the link leaves local storage alone');
-  await nameInput.fill('Mapped share copy');
-  await nameInput.press('Tab');
-  assert.equal((await guideState()).physicalSpans,true,'the loaded link retains its mapping on first edit');
-  await guide.reload();
-  await guide.waitForFunction(()=>window.__slBooted);
-  await guide.locator('#btnStartLibrary').click();
-  await guide.locator('.libcard').filter({has:guide.locator('.nm',{hasText:new RegExp('^'+mappedHelix.name+'$')})})
-    .getByRole('button',{name:'open',exact:true}).click();
-  assert.deepEqual(await guideState(),mappedHelix,'library opens the mapped track exactly');
-  console.log('PASS physical-span mapping round-trips through autosave, share and library, and Undo restores legacy');
   assert.deepEqual(guideErrors,[]);
   await guidedDesktop.close();
 
@@ -878,21 +815,6 @@ try {
   }
   if(screenshots)await phone.screenshot({path:path.join(screenshots,'somelimits-phone-node-navigation.png'),scale:'css'});
   console.log('PASS phone Simple Inspector: prev and next select nodes by touch');
-  const phoneElement=phone.locator('#selElement');
-  const phoneAddElement=phone.locator('#btnAddElement');
-  await phoneAddElement.scrollIntoViewIfNeeded();
-  for(const target of [phoneElement,phoneAddElement]){
-    const box=await target.boundingBox();
-    assert.ok(box.width>=40&&box.height>=40);
-  }
-  await phoneElement.selectOption('helix');
-  await phoneAddElement.tap();
-  assert.ok((await phoneDoc()).nodes.length>afterDrag.nodes.length);
-  assert.equal((await phoneDoc()).building,true);
-  if(screenshots)await phone.screenshot({path:path.join(screenshots,'somelimits-elements-phone.png'),scale:'css'});
-  await phone.locator('#btnUndo').tap();
-  assert.deepEqual(await phoneDoc(),afterDrag);
-  console.log('PASS phone Simple Inspector: touch Add element extends an open draft, and one Undo restores it');
   const segmentPicker=phone.locator('#selSegment');
   await segmentPicker.scrollIntoViewIfNeeded();
   const segBox=await segmentPicker.boundingBox();
@@ -982,6 +904,7 @@ try {
   const refinedNodes=JSON.parse(refinedAutosave).nodes;
   assert.equal(refinedNodes.length,5);
   assert.ok(refinedNodes[1].h<0.5,'refinement inserts a point below the import height minimum');
+  await phone.locator('#btnPanel').tap();
   await phone.reload();
   await phone.waitForFunction(()=>window.__slBooted);
   assert.equal(await phone.evaluate(()=>localStorage.getItem('somelimits-autosave-v1')),refinedAutosave);
