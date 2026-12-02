@@ -821,6 +821,64 @@ function arcOfPoint(samples, target, frac, closed, totalLen) {
   return closed ? ((s % totalLen) + totalLen) % totalLen : s;
 }
 
+function anchoredTrackFrames(tans, fallback) {
+  const count = tans.length - 1;
+  const worldUp = new THREE.Vector3(0, 1, 0);
+  const nearVertical = Math.cos(Math.PI / 6);
+  const anchor = [];
+  const frames = [];
+  for (let i = 0; i < count; i++) {
+    const tan = tans[i];
+    if (Math.abs(tan.y) <= nearVertical) {
+      anchor.push(i);
+      frames[i] = worldUp.clone().addScaledVector(tan, -tan.y).normalize();
+    }
+  }
+  if (!anchor.length) return fallback;
+
+  // Carry the signed reference through steep arcs, where projecting world up
+  // can hide an inversion or swing sharply as the tangent passes vertical.
+  const bridges = new Map();
+  const q = new THREE.Quaternion();
+  let parity = 1, weakest;
+  for (let k = 0; k < anchor.length; k++) {
+    const start = anchor[k], end = anchor[k + 1] ?? anchor[0] + count;
+    if (end === start + 1) continue;
+    let up = frames[start].clone();
+    for (let j = start + 1; j <= end; j++) {
+      const i = j % count;
+      up = up.clone().applyQuaternion(q.setFromUnitVectors(tans[(j - 1) % count], tans[i]));
+      if (j < end) frames[i] = up;
+    }
+    const alignment = up.dot(frames[end % count]);
+    const bridge = {end, up, sign: alignment < 0 ? -1 : 1, confidence: Math.abs(alignment)};
+    bridges.set(start, bridge);
+    parity *= bridge.sign;
+    if (!weakest || bridge.confidence < weakest.confidence) weakest = bridge;
+  }
+  // A closed frame must return to the same orientation at the seam.
+  if (parity < 0) weakest.sign *= -1;
+
+  let sign = 1;
+  const cross = new THREE.Vector3();
+  for (const i of anchor) {
+    const bridge = bridges.get(i);
+    frames[i].multiplyScalar(sign);
+    if (!bridge) continue;
+    const j = bridge.end % count;
+    const target = frames[j];
+    const twist = Math.atan2(cross.crossVectors(bridge.up, target).dot(tans[j]) * bridge.sign,
+      bridge.up.dot(target) * bridge.sign);
+    for (let k = i + 1; k < bridge.end; k++) {
+      const index = k % count;
+      frames[index].applyAxisAngle(tans[index], twist * (k - i) / (bridge.end - i)).multiplyScalar(sign);
+    }
+    sign *= bridge.sign;
+  }
+  frames[count] = frames[0].clone();
+  return frames;
+}
+
 /* Build the sampled track: closed Catmull-Rom, parallel-transport
    (rotation-minimizing) frames, banking rolled on top. */
 function computeTrack(nodes, physicalSpans = false) {
@@ -855,6 +913,7 @@ function computeTrack(nodes, physicalSpans = false) {
     const a = pos[Math.max(0, i - 1)], b = pos[Math.min(SAMPLES, i + 1)];
     tans.push(b.clone().sub(a).normalize());
   }
+  if (physicalSpans) tans[0] = tans[SAMPLES] = pos[1].clone().sub(pos[SAMPLES - 1]).normalize();
   // parallel transport of an up vector around the loop
   const worldUp = new THREE.Vector3(0, 1, 0);
   let up0 = worldUp.clone().addScaledVector(tans[0], -worldUp.dot(tans[0]));
@@ -874,6 +933,7 @@ function computeTrack(nodes, physicalSpans = false) {
   for (let i = 0; i <= SAMPLES; i++) {
     transported[i].applyAxisAngle(tans[i], seamTwist * (i / SAMPLES));
   }
+  const frames = physicalSpans ? anchoredTrackFrames(tans, transported) : transported;
   const stIdx = Math.max(0, nodes.findIndex(n => n.station));
   const samples = [];
   let dist = 0;
@@ -887,7 +947,7 @@ function computeTrack(nodes, physicalSpans = false) {
     const controlF = mappedControls?.[i] ?? f;
     const i0 = Math.floor(controlF) % N, i1 = (i0 + 1) % N;
     const bankDeg = bankAt(nodes, controlF);
-    const up = transported[i].clone().applyAxisAngle(tan, -THREE.MathUtils.degToRad(bankDeg)).normalize();
+    const up = frames[i].clone().applyAxisAngle(tan, -THREE.MathUtils.degToRad(bankDeg)).normalize();
     const side = new THREE.Vector3().crossVectors(up, tan).normalize();
     const climb = nodes[i1].h - nodes[i0].h;
     const span = explicitSpans?.[i];

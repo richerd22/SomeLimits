@@ -71,6 +71,10 @@ function near(actual, expected, tolerance, what) {
     const isClimb = i => spans[i] === result.selected + 1 || spans[i] === result.selected + 2;
     const climb = track.samples.filter((_, i) => isClimb(i));
     assert.ok(climb.length > 0 && climb.every(s => s.lift), kind + ' retains the lift on the Starter climb');
+    assert.ok(climb.every(s => s.up.y > 0), kind + ' exits upright through the climb');
+    assert.ok(track.samples.every((s, i, samples) => i === 0 || s.up.dot(samples[i - 1].up) > 0),
+      kind + ' never flips between neighboring frames');
+    assert.deepEqual(track.samples[0].up, track.samples.at(-1).up, kind + ' has a continuous seam');
     assert.ok(track.samples.every((s, i) => !s.lift || isClimb(i)),
       kind + ' does not move its lift to another span');
     if (kind === 'corkscrew') {
@@ -81,10 +85,14 @@ function near(actual, expected, tolerance, what) {
         'the train rolls upside down within the Corkscrew');
       assert.ok(track.samples.every((s, i) => spans[i] <= result.selected || Math.abs(shortestAngleDelta(0, s.bankDeg)) < 90),
         'the train does not roll upside down on the original track');
+      assert.ok(track.samples.some((s, i) => spans[i] <= result.selected && s.up.y < -0.5),
+        'the banked Corkscrew still turns the train upside down inside the insert');
       const shared = decodeCoaster(encodeCoaster('Corkscrew', result.nodes, true));
       assert.equal(shared.physicalSpans, true);
       assert.deepEqual(computeTrack(shared.nodes, shared.physicalSpans).samples, track.samples);
     }
+    if (kind === 'loop') assert.ok(track.samples.some((s, i) => spans[i] <= result.selected && s.up.y < -0.5),
+      'a geometric loop still inverts an unbanked train at the top');
     const rotated = starter.map(({x, z, ...node}) => ({...node, x: -z, z: x}));
     const other = proposeElement(rotated, 0, true, kind, computeTrack, () => 0);
     other.nodes.slice(1, other.selected + 1).forEach((n, i) => {
@@ -101,6 +109,7 @@ function near(actual, expected, tolerance, what) {
   assert.ok(splitLift.nodes.slice(0, splitLift.selected + 1).every(n => n.lift), 'splitting an Auto climb retains its chain');
   assert.equal(inclined[0].lift, undefined, 'the original Auto span is untouched');
   console.log('PASS mapped Corkscrew rolls within its own spans and each insert keeps the original Starter climb powered');
+  console.log('PASS all four elements leave the original Starter climb upright without removing either inversion');
 }
 
 {
