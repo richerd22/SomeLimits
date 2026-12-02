@@ -899,11 +899,36 @@ try {
   assert.equal(await phone.locator('#inpName').inputValue(),'Touch workshop');
   assert.equal((await phoneDoc()).name,'Unrelated local draft','opening a shared copy does not overwrite an autosave');
   assert.equal(await phone.evaluate(()=>localStorage.getItem('somelimits-library-v1')),'[]');
+  await phone.reload();
+  await phone.waitForFunction(()=>window.__slBooted);
+  assert.equal(new URL(phone.url()).hash,new URL(sharedUrl).hash);
+  assert.equal(await phone.locator('#inpName').inputValue(),'Touch workshop','refresh reopens the unsaved share');
+  assert.equal((await phoneDoc()).name,'Unrelated local draft');
+  assert.equal(await phone.evaluate(()=>localStorage.getItem('somelimits-library-v1')),'[]');
   for(const [hash,message] of [['%bad','Invalid share link'],['A'.repeat(65537),'Share link is too large']]){
     await phone.evaluate(hash=>{ location.hash='c='+hash; },hash);
     await phone.waitForFunction(message=>document.getElementById('toast').textContent.includes(message),message);
     assert.equal(await phone.locator('#inpName').inputValue(),'Touch workshop');
   }
+  await phone.locator('#btnPanel').tap();
+  const phoneName=phone.locator('#inpName');
+  await phoneName.fill('Edited share');
+  await phoneName.press('Tab');
+  assert.equal(new URL(phone.url()).hash,'','the first persisted edit clears the share hash');
+  await phone.reload();
+  await phone.waitForFunction(()=>window.__slBooted);
+  assert.equal(await phoneName.inputValue(),'Edited share','refresh keeps the edited share');
+  assert.equal(await phone.evaluate(()=>localStorage.getItem('somelimits-library-v1')),'[]');
+  await phone.goto(sharedUrl);
+  await phone.waitForFunction(()=>document.getElementById('toast').textContent.includes('as an unsaved copy'));
+  await phone.locator('#btnPanel').tap();
+  await phone.locator('#btnSaveLib').tap();
+  assert.equal(new URL(phone.url()).hash,'','saving also clears the share hash');
+  await phone.reload();
+  await phone.waitForFunction(()=>window.__slBooted);
+  assert.equal(await phoneName.inputValue(),'Touch workshop','refresh keeps the explicitly saved share');
+  assert.equal(await phone.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-library-v1'))[0]?.name),'Touch workshop');
+  console.log('PASS shared coaster survives refresh without replacing local data until the user edits or saves');
   assert.deepEqual(phoneErrors,[]);
   console.log('PASS 390x844 touch: Fix crawl with Undo, Speed colors, clipboard share, unsaved link import and invalid/oversized rejection');
   await phoneBuild.close();
@@ -1611,6 +1636,7 @@ try {
     return d?.nodes?.length===2;
   },null,{timeout:14000});
   const snappedSide=await mp.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')));
+  const sidePlacedBy=await mp.evaluate(()=>performance.now());
   assert.equal(Math.abs(snappedSide.nodes[1].x%5),0,'SIDE new point X snaps to 5m');
   assert.equal(Math.abs(snappedSide.nodes[1].h%5),0,'SIDE new point height snaps to 5m');
   assert.equal(snappedSide.nodes[1].z,snappedStation.z,'SIDE hidden Z stays exact');
@@ -1625,6 +1651,8 @@ try {
   },null,{timeout:7000});
   assert.deepEqual((await mp.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')))).nodes,
     snappedSide.nodes,'moving ghost preview never edits the coaster');
+  // The editor ignores another placement within 350 ms of the previous tap.
+  await mp.waitForFunction(placed=>performance.now()-placed>350,sidePlacedBy);
   await mp.touchscreen.tap(110,510);
   await mp.waitForFunction(()=>{
     const d=JSON.parse(localStorage.getItem('somelimits-autosave-v1'));

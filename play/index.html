@@ -3410,7 +3410,7 @@ function commit(nextNodes = nodes, persist = true) {
   hIndex = history.length - 1;
   nodes = nextNodes;
   syncHistoryButtons();
-  if (persist) autosave();
+  if (persist) persistDraft();
 }
 function applyState(st) {
   trackName = st.name; nodes = structuredClone(st.nodes);
@@ -3418,7 +3418,7 @@ function applyState(st) {
   selected = nodes.length ?
     THREE.MathUtils.clamp(Number.isInteger(st.selected) ? st.selected : selected, 0, nodes.length - 1) : 0;
   liftToastMutedUntil = performance.now() + 2500; // a restored lift is not a newborn lift
-  buildTrack(); syncPanel(); autosave();
+  buildTrack(); syncPanel(); persistDraft();
 }
 /* start a fresh history whose ONLY entry is the current document.
    loading a document (new / preset / library / import) is not an
@@ -4600,6 +4600,7 @@ function saveToLibrary() {
   if (!storeLib(lib)) return;
   toast('"' + trackName + '" saved to the library.');
   els.saveMsg.textContent = 'saved to library just now.';
+  if (activeShareHash) persistDraft();
 }
 function renderLib() {
   const lib = loadLib();
@@ -4984,17 +4985,30 @@ $('btnAdvanced').addEventListener('click', () => {
 });
 
 /* ---------------- boot + main loop ---------------- */
-function readShareLink() {
-  if (!location.hash.startsWith('#c=')) return null;
-  const tooLarge = location.hash.length - 3 > MAX_SHARE_LENGTH;
-  const shared = tooLarge ? null : decodeCoaster(location.hash.slice(3));
+let activeShareHash = '';
+function replaceShareHash(hash) {
   const url = new URL(location.href);
-  url.hash = '';
+  url.hash = hash;
   window.history.replaceState(null, '', url.href);
-  if (!shared) toast(tooLarge ? 'Share link is too large.' : 'Invalid share link. No coaster was imported.', 6500);
-  return {shared};
 }
-function openSharedTrack(shared) {
+function persistDraft() {
+  if (!autosave() || !activeShareHash) return;
+  if (location.hash === activeShareHash) replaceShareHash('');
+  activeShareHash = '';
+}
+function readShareLink() {
+  const hash = location.hash;
+  if (!hash.startsWith('#c=')) return null;
+  const tooLarge = hash.length - 3 > MAX_SHARE_LENGTH;
+  const shared = tooLarge ? null : decodeCoaster(hash.slice(3));
+  if (!shared) {
+    replaceShareHash(activeShareHash);
+    toast(tooLarge ? 'Share link is too large.' : 'Invalid share link. No coaster was imported.', 6500);
+  }
+  return {shared, hash};
+}
+function openSharedTrack({shared, hash}) {
+  activeShareHash = hash;
   trackName = shared.name;
   nodes = shared.nodes;
   building = false;
@@ -5007,7 +5021,7 @@ addEventListener('hashchange', () => {
   const link = readShareLink();
   if (!link?.shared) return;
   abortInterruptedInput();
-  openSharedTrack(link.shared);
+  openSharedTrack(link);
   setMode('edit');
   buildTrack();
   resetHistory(false);
@@ -5015,7 +5029,7 @@ addEventListener('hashchange', () => {
 });
 (function boot() {
   const link = readShareLink();
-  if (link?.shared) openSharedTrack(link.shared);
+  if (link?.shared) openSharedTrack(link);
   else {
     try {
       const auto = JSON.parse(localStorage.getItem('somelimits-autosave-v1'));
