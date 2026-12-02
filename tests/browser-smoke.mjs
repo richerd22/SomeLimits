@@ -891,9 +891,20 @@ try {
   assert.match(sharedUrl,/\/play\/#c=[\w-]+$/);
   assert.equal(new URL(phone.url()).hash,'','copying a link does not replace the address');
   await phone.evaluate(()=>{
-    const doc=JSON.parse(localStorage.getItem('somelimits-autosave-v1'));
-    localStorage.setItem('somelimits-autosave-v1',JSON.stringify({...doc,name:'Unrelated local draft'}));
+    const nodes=[[-25,25,0.5],[-25,-25,0.5],[25,-25,10],[25,25,10]]
+      .map(([x,z,h],i)=>({x,z,h,bank:0,station:i===0}));
+    localStorage.setItem('somelimits-autosave-v1',JSON.stringify({name:'Unrelated local draft',nodes,building:false}));
   });
+  await phone.reload();
+  await phone.waitForFunction(()=>window.__slBooted);
+  await phone.locator('#btnStartBuild').tap();
+  await phone.locator('#btnPanel').tap();
+  await phone.locator('#btnAdd').tap();
+  const refinedAutosave=await phone.evaluate(()=>localStorage.getItem('somelimits-autosave-v1'));
+  const refinedNodes=JSON.parse(refinedAutosave).nodes;
+  assert.equal(refinedNodes.length,5);
+  assert.ok(refinedNodes[1].h<0.5,'refinement inserts a point below the import height minimum');
+  await phone.locator('#btnPanel').tap();
   await phone.goto(sharedUrl);
   await phone.waitForFunction(()=>document.getElementById('toast').textContent.includes('as an unsaved copy'));
   assert.equal(await phone.locator('#inpName').inputValue(),'Touch workshop');
@@ -921,8 +932,13 @@ try {
   const phoneLibrary=()=>phone.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-library-v1')));
   const [recoveredClosed]=await phoneLibrary();
   assert.equal(recoveredClosed.name,'Recovered draft: Unrelated local draft');
-  assert.deepEqual(recoveredClosed.nodes.map(({x,z,h})=>[x,z,h]),phoneBeforeFix.nodes.map(({x,z,h})=>[x,z,h]));
+  assert.equal(recoveredClosed.recoveredAutosave,refinedAutosave,'recovery archives the exact autosave bytes');
   assert.ok(!recoveredClosed.building);
+  await phone.locator('#btnStartLibrary').tap();
+  const recoveredRefined=phone.locator('.libcard').filter({hasText:recoveredClosed.name});
+  await recoveredRefined.getByRole('button',{name:'open',exact:true}).tap();
+  assert.equal(JSON.stringify((await phoneDoc()).nodes),JSON.stringify(refinedNodes),'opening a recovered draft does not re-normalize its nodes');
+  console.log('PASS autosave recovery preserves exact bytes and reopens a sub-minimum refined point without clamping');
   const openLocal={
     name:'Unfinished local track',building:true,
     nodes:[{x:17,z:-15,h:3,bank:0,lift:false,station:true},{x:18,z:5,h:13,bank:35,lift:false,station:false}]

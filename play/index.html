@@ -4523,8 +4523,11 @@ const LIB_KEY = 'somelimits-library-v1';
    every coaster. Cache only while the page is open. */
 const libraryBlueprints = new Map();
 const MAX_LIBRARY_BLUEPRINTS = 40;
+function libraryNodes(entry) {
+  return entry.recoveredAutosave ? JSON.parse(entry.recoveredAutosave).nodes : entry.nodes;
+}
 function libraryBlueprint(entry) {
-  const signature = JSON.stringify(entry.nodes);
+  const signature = entry.recoveredAutosave ?? JSON.stringify(entry.nodes);
   const cached = libraryBlueprints.get(entry.id);
   if (cached && cached.signature === signature) {
     /* A small LRU: frequently viewed coasters stay ready, while an
@@ -4534,7 +4537,7 @@ function libraryBlueprint(entry) {
     return cached.src;
   }
   try {
-    const src = blueprint(entry.nodes);
+    const src = blueprint(libraryNodes(entry));
     libraryBlueprints.delete(entry.id);
     libraryBlueprints.set(entry.id, {signature, src});
     if (libraryBlueprints.size > MAX_LIBRARY_BLUEPRINTS) {
@@ -4594,15 +4597,16 @@ function preservePreviousAutosave() {
     if (raw === null) return true;
     const previous = JSON.parse(raw);
     const open = !!previous?.building;
-    const sanitize = open ? sanitizeDraftNodes : sanitizeNodes;
-    const points = sanitize(previous?.nodes);
-    if (points) {
+    const points = previous?.nodes;
+    if (Array.isArray(points) && (open || points.length >= 4) &&
+        points.every(point => point && [point.x, point.z, point.h, point.bank].every(Number.isFinite))) {
       const previousName = String(previous.name || 'untitled coaster');
       const serialized = JSON.stringify(points);
-      if (previousName === trackName && open === building && serialized === JSON.stringify(sanitize(nodes))) return true;
+      if (previousName === trackName && open === building && serialized === JSON.stringify(nodes)) return true;
       const lib = loadLib();
-      if (lib.some(entry => !!entry.building === open && (entry.name === previousName || entry.recoveredFrom === previousName) &&
-          JSON.stringify(sanitize(entry.nodes)) === serialized)) return true;
+      if (lib.some(entry => entry.recoveredAutosave === raw ||
+          (!!entry.building === open && (entry.name === previousName || entry.recoveredFrom === previousName) &&
+          JSON.stringify(entry.nodes) === serialized))) return true;
       const base = 'Recovered draft: ' + previousName;
       let name = base.slice(0, 60), suffix = 2;
       while (name === trackName || lib.some(entry => entry.name === name)) {
@@ -4611,8 +4615,8 @@ function preservePreviousAutosave() {
       }
       const geometry = open ? points.length >= 2 ? computeOpenTrack(points) : null : computeTrack(points);
       const recovered = {
-        id: 'recovered-' + Date.now().toString(36), name, recoveredFrom: previousName,
-        updatedAt: new Date().toISOString(), nodes: points, ...(open && {building: true}),
+        id: 'recovered-' + Date.now().toString(36), name, recoveredAutosave: raw,
+        updatedAt: new Date().toISOString(), ...(open && {building: true}),
         stats: {len: Math.round(geometry?.totalLen ?? 0),
           maxH: Math.round(Math.max(0, ...points.map(point => point.h)) * 10) / 10, count: points.length}
       };
@@ -4675,7 +4679,7 @@ function renderLib() {
           return;
         }
         libArmId = null;
-        trackName = entry.name; nodes = structuredClone(entry.nodes); building = !!entry.building; selected = Math.max(0, nodes.findIndex(n => n.station));
+        trackName = entry.name; nodes = structuredClone(libraryNodes(entry)); building = !!entry.building; selected = Math.max(0, nodes.findIndex(n => n.station));
         setMode('edit'); buildTrack(); resetHistory(); frameTrack();
         $('libraryScreen').classList.remove('open');
         toast('loaded "' + entry.name + '".');
