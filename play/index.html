@@ -280,9 +280,7 @@
   <div class="row" style="margin-top:7px">
     <select id="selElement" aria-label="Track element">
       <option value="hill">Hill</option>
-      <option value="loop">Vertical loop</option>
       <option value="helix">Helix (360° turn)</option>
-      <option value="corkscrew">Corkscrew</option>
     </select>
     <button id="btnAddElement" type="button">Add element</button>
   </div>
@@ -528,7 +526,7 @@
       <li><b>TOP</b> clicks keep the last point's height. <b>SIDE</b> clicks set height and keep the hidden coordinate; drag points in SIDE to make hills. <b>Advanced</b> reveals FRONT, 3D and precision tools. FRONT also sets height; 3D ground clicks in a draft place points at 3 m. In 3D, drag a lime point sideways to move it or up/down to raise it; the orange cap and height slider let you change height directly.</li>
       <li><b>Track after this point</b> sets the outgoing span. <b>Auto</b> adds a lift on climbs of 8 m or more and brakes before the station. <b>Lift</b> adds an uphill chain, <b>Brakes</b> slow the train, and <b>Normal</b> adds neither. Purple <b>Booster</b> tires accelerate toward the selected speed (25 km/h by default), including on flat track. Without power, flat track can rely on the minimum-speed assist.</li>
       <li>On a closed circuit, pink warnings mark sustained crawling or extreme G. Open the warning list and use <b>Fix</b> to try a 25 km/h Booster or Smooth. If the preview can't verify the fix, your track stays unchanged. Undo restores a successful fix. You can also use <b>Smooth</b> directly on a selected point and its neighbors.</li>
-      <li>In the Inspector, choose Hill, Vertical loop, Helix (360° turn), or Corkscrew and press <b>Add element</b>. It follows the selected span or extends the open end. A span without enough space or ground clearance stays unchanged. One Undo removes the whole insert.</li>
+      <li>In the Inspector, choose Hill or Helix (360° turn) and press <b>Add element</b>. It follows the selected span or extends the open end. A span without enough space or ground clearance stays unchanged. One Undo removes the whole insert.</li>
       <li><b>Speed colors</b> paints the preview's predicted speeds in TOP, SIDE, and the linked drawing: blue is slow and yellow is fast. Turn it off to see segment colors again. Partial previews don't show a speed map.</li>
       <li>on a closed circuit, <b>double-click</b> the rail to insert a point, or click empty TOP/3D ground to insert a point into the closest section. Banking past +/-90 degrees rolls the train over - rolls are banking, loops are shapes (next section).</li>
       <li><b>drag the blue grip</b> around the selected node to bank it - the grip rides a ring around the point on the end of a bar, sitting wherever the current bank has rolled it; pull it around and the track rolls with your hand, degrees floating by the point. <b>shift-drag</b> (or right-drag) a node sideways does the same thing the old way, and the slider drives the same number; all three stay in sync.</li>
@@ -855,19 +853,12 @@ function anchoredTrackFrames(tans, fallback) {
   // Only invert between the two legs of a geometric loop. An isolated
   // steep turn must not change the reference for the rest of the circuit.
   const inverted = new Uint8Array(count);
-  const heading = i => new THREE.Vector3(tans[i % count].x, 0, tans[i % count].z).normalize();
   for (let k = 0; k < bridges.length && bridges.length > 1; k++) {
     const entry = bridges[k], exit = bridges[(k + 1) % bridges.length];
     if (!entry.reverses || !exit.reverses ||
         tans[(entry.start + 1) % count].y <= 0 || tans[(exit.start + 1) % count].y >= 0) continue;
-    const intoLoop = heading(entry.start), outOfLoop = heading(exit.end);
-    if (intoLoop.dot(outOfLoop) <= 0) continue;
-    const forward = intoLoop.add(outOfLoop);
     const topEnd = exit.start < entry.end ? exit.start + count : exit.start;
-    let i = entry.end;
-    while (i <= topEnd && heading(i).dot(forward) < 0) i++;
-    if (i <= topEnd) continue;
-    for (i = entry.end; i <= topEnd; i++) inverted[i % count] = 1;
+    for (let i = entry.end; i <= topEnd; i++) inverted[i % count] = 1;
   }
 
   const cross = new THREE.Vector3();
@@ -1196,7 +1187,7 @@ function tryRideFix(nodes, span, issue, physicalSpans = false) {
   return result.stoppedAtStation && !result.bySpan.get(span)?.has(issue) ? next : null;
 }
 
-const ELEMENT_WIDTHS = {hill: 12, loop: 20, helix: 20, corkscrew: 20};
+const ELEMENT_WIDTHS = {hill: 12, helix: 20};
 function proposeElement(list, index, closed, kind, compute, groundAt) {
   const start = list[index];
   const minWidth = Object.hasOwn(ELEMENT_WIDTHS, kind) ? ELEMENT_WIDTHS[kind] : null;
@@ -1220,9 +1211,9 @@ function proposeElement(list, index, closed, kind, compute, groundAt) {
   const splitChain = next && !outgoing.segment && (!!start.lift || rise >= 8);
   const first = splitChain && !start.lift ? {...start, lift: true} : start;
   const points = [];
-  const add = (fraction, height = 0, side = 0, roll = 0) => {
+  const add = (fraction, height = 0, side = 0, bankOffset = 0) => {
     const along = offset + width * fraction;
-    const bank = lerpAngleDeg(start.bank, endBank, along / run) + roll;
+    const bank = lerpAngleDeg(start.bank, endBank, along / run) + bankOffset;
     points.push({x: start.x + ux * along - uz * side,
       z: start.z + uz * along + ux * side,
       h: start.h + grade * along + height, bank: (bank + 540) % 360 - 180,
@@ -1235,16 +1226,8 @@ function proposeElement(list, index, closed, kind, compute, groundAt) {
     const ease = t * t * (3 - 2 * t);
     const swell = Math.sin(Math.PI * t) ** 2;
     if (kind === 'hill') add(0.16 + 0.68 * t, width * 0.23 * swell);
-    else if (kind === 'loop')
-      add(0.16 + 0.50 * t + 0.18 * Math.sin(a), width * 0.18 * (1 - Math.cos(a)), width * 0.23 * ease);
-    else if (kind === 'helix')
-      add(0.16 + 0.50 * t + 0.19 * Math.sin(a), width * 0.23 * ease, width * 0.19 * (1 - Math.cos(a)), -30 * swell);
-    else {
-      const phase = 2 * Math.PI * ease;
-      add(0.16 + 0.68 * t, width * 0.11 * (1 - Math.cos(phase)), width * 0.11 * Math.sin(phase), 360 * ease);
-    }
+    else add(0.16 + 0.50 * t + 0.19 * Math.sin(a), width * 0.23 * ease, width * 0.19 * (1 - Math.cos(a)), -30 * swell);
   }
-  if (kind === 'loop') add(0.81, 0, width * 0.115);
   if (kind === 'helix') add(0.81, width * 0.115);
   add(0.95);
   if (!next) add(1);

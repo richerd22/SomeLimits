@@ -55,7 +55,7 @@ function near(actual, expected, tolerance, what) {
   const starter = PRESETS.oval;
   const original = JSON.stringify(starter);
   const base = computeTrack(starter);
-  for (const kind of ['hill', 'loop', 'helix', 'corkscrew']) {
+  for (const kind of ['hill', 'helix']) {
     const result = proposeElement(starter, 0, true, kind, computeTrack, () => 0);
     assert.ok(!result.error, kind + ': ' + result.error);
     assert.equal(result.nodes[0], starter[0]);
@@ -77,22 +77,11 @@ function near(actual, expected, tolerance, what) {
     assert.deepEqual(track.samples[0].up, track.samples.at(-1).up, kind + ' has a continuous seam');
     assert.ok(track.samples.every((s, i) => !s.lift || isClimb(i)),
       kind + ' does not move its lift to another span');
-    if (kind === 'corkscrew') {
-      const bank = [starter[0], ...inserted, starter[1]];
-      near(bank.slice(1).reduce((turn, n, i) => turn + shortestAngleDelta(bank[i].bank, n.bank), 0),
-        360, 1e-6, 'corkscrew roll');
-      assert.ok(track.samples.some((s, i) => spans[i] <= result.selected && Math.abs(shortestAngleDelta(0, s.bankDeg)) > 90),
-        'the train rolls upside down within the Corkscrew');
-      assert.ok(track.samples.every((s, i) => spans[i] <= result.selected || Math.abs(shortestAngleDelta(0, s.bankDeg)) < 90),
-        'the train does not roll upside down on the original track');
-      assert.ok(track.samples.some((s, i) => spans[i] <= result.selected && s.up.y < -0.5),
-        'the banked Corkscrew still turns the train upside down inside the insert');
-      const shared = decodeCoaster(encodeCoaster('Corkscrew', result.nodes, true));
+    if (kind === 'helix') {
+      const shared = decodeCoaster(encodeCoaster('Helix', result.nodes, true));
       assert.equal(shared.physicalSpans, true);
       assert.deepEqual(computeTrack(shared.nodes, shared.physicalSpans).samples, track.samples);
     }
-    if (kind === 'loop') assert.ok(track.samples.some((s, i) => spans[i] <= result.selected && s.up.y < -0.5),
-      'a geometric loop still inverts an unbanked train at the top');
     const rotated = starter.map(({x, z, ...node}) => ({...node, x: -z, z: x}));
     const other = proposeElement(rotated, 0, true, kind, computeTrack, () => 0);
     other.nodes.slice(1, other.selected + 1).forEach((n, i) => {
@@ -102,14 +91,13 @@ function near(actual, expected, tolerance, what) {
     console.log('PASS ' + kind + ' inserts tangent to the Starter loop, rotates with its heading, and rides back to the station');
   }
   assert.match(proposeElement(starter, 0, true, 'hill', computeTrack, () => 2.3).error, /ground/);
-  assert.match(proposeElement(starter, 3, true, 'loop', computeTrack, () => 0).error, /reach the next point/);
+  assert.match(proposeElement(starter, 3, true, 'helix', computeTrack, () => 0).error, /reach the next point/);
   assert.equal(JSON.stringify(starter), original);
   const inclined = [{...starter[0]}, {...starter[1], h: 13}, ...starter.slice(2)];
   const splitLift = proposeElement(inclined, 0, true, 'hill', computeTrack, () => 0);
   assert.ok(splitLift.nodes.slice(0, splitLift.selected + 1).every(n => n.lift), 'splitting an Auto climb retains its chain');
   assert.equal(inclined[0].lift, undefined, 'the original Auto span is untouched');
-  console.log('PASS mapped Corkscrew rolls within its own spans and each insert keeps the original Starter climb powered');
-  console.log('PASS all four elements leave the original Starter climb upright without removing either inversion');
+  console.log('PASS Hill and Helix keep the original Starter climb powered and upright');
 }
 
 {
@@ -120,13 +108,14 @@ function near(actual, expected, tolerance, what) {
       name === 'loop' && s.up.y <= 0
         ? [Math.floor(baseline.curve.getUtoTmapping(i / (baseline.samples.length - 1)) * original.length)]
         : []));
-    for (const kind of ['hill', 'loop', 'helix', 'corkscrew']) {
+    for (const kind of ['hill', 'helix']) {
       const result = proposeElement(original, 0, true, kind, computeTrack, () => 0);
       assert.ok(!result.error, name + ' ' + kind + ': ' + result.error);
       for (let point = 1; point <= result.selected; point++) {
-        for (const delta of [1, -1]) {
+        for (const delta of [-2, -1, 1, 2]) {
           const label = `${name} ${kind}, point ${point} nudged ${delta} m`;
-          const nodes = result.nodes.map((n, i) => i === point ? {...n, h: Math.round((n.h + delta) * 10) / 10} : n);
+          const nodes = result.nodes.map((n, i) => i === point
+            ? {...n, h: THREE.MathUtils.clamp(Math.round((n.h + delta) * 10) / 10, 1, 80)} : n);
           const track = computeTrack(nodes, true);
           const unbanked = computeTrack(nodes.map(n => ({...n, bank: 0})), true);
           for (const [i, sample] of track.samples.entries()) {
@@ -145,7 +134,7 @@ function near(actual, expected, tolerance, what) {
       }
     }
   }
-  console.log('PASS nudging every inserted point both ways keeps untouched frames upright, except existing inversions');
+  console.log('PASS nudging every Hill and Helix point by ±1 and ±2 m keeps untouched frames upright, except existing inversions');
 }
 
 {
