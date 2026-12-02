@@ -149,6 +149,30 @@ try {
   assert.match(await step(),/TEST RIDE/);
   assert.equal(await rideButton.isEnabled(),true);
   assert.equal(await guide.locator('#selSegment').inputValue(),'auto');
+  const element = guide.locator('#selElement');
+  for(const kind of ['hill','loop','helix','corkscrew']){
+    await element.selectOption(kind);
+    await guide.locator('#btnAddElement').click();
+    const withElement=await guideState();
+    assert.ok(withElement.nodes.length>starter.nodes.length,kind+' inserts new points');
+    if(screenshots && kind==='loop')
+      await guide.screenshot({path:path.join(screenshots,'somelimits-elements-desktop.png')});
+    await finishBrowserLap(guide);
+    await guide.locator('#btnLapEdit').click();
+    await guide.locator('#btnUndo').click();
+    assert.deepEqual(await guideState(),starter,kind+' restores the exact track in one Undo');
+  }
+  await guide.locator('#btnNextNode').click();
+  await guide.locator('#btnNextNode').click();
+  await guide.locator('#btnNextNode').click();
+  await element.selectOption('loop');
+  await guide.locator('#btnAddElement').click();
+  await guide.locator('#toast').filter({hasText:'Not enough room to reach the next point'}).waitFor();
+  assert.deepEqual(await guideState(),starter);
+  await guide.locator('#btnPrevNode').click();
+  await guide.locator('#btnPrevNode').click();
+  await guide.locator('#btnPrevNode').click();
+  console.log('PASS desktop: each element rides a full Starter loop lap, Undo restores exactly, and a steep span is refused');
   await finishBrowserLap(guide);
   await guide.locator('#btnLapEdit').click();
   await guide.locator('#btnUndo').click();
@@ -815,6 +839,21 @@ try {
   }
   if(screenshots)await phone.screenshot({path:path.join(screenshots,'somelimits-phone-node-navigation.png'),scale:'css'});
   console.log('PASS phone Simple Inspector: prev and next select nodes by touch');
+  const phoneElement=phone.locator('#selElement');
+  const phoneAddElement=phone.locator('#btnAddElement');
+  await phoneAddElement.scrollIntoViewIfNeeded();
+  for(const target of [phoneElement,phoneAddElement]){
+    const box=await target.boundingBox();
+    assert.ok(box.width>=40&&box.height>=40);
+  }
+  await phoneElement.selectOption('corkscrew');
+  await phoneAddElement.tap();
+  assert.ok((await phoneDoc()).nodes.length>afterDrag.nodes.length);
+  assert.equal((await phoneDoc()).building,true);
+  if(screenshots)await phone.screenshot({path:path.join(screenshots,'somelimits-elements-phone.png'),scale:'css'});
+  await phone.locator('#btnUndo').tap();
+  assert.deepEqual(await phoneDoc(),afterDrag);
+  console.log('PASS phone Simple Inspector: touch Add element extends an open draft, and one Undo restores it');
   const segmentPicker=phone.locator('#selSegment');
   await segmentPicker.scrollIntoViewIfNeeded();
   const segBox=await segmentPicker.boundingBox();
@@ -904,7 +943,10 @@ try {
   const refinedNodes=JSON.parse(refinedAutosave).nodes;
   assert.equal(refinedNodes.length,5);
   assert.ok(refinedNodes[1].h<0.5,'refinement inserts a point below the import height minimum');
-  await phone.locator('#btnPanel').tap();
+  await phone.reload();
+  await phone.waitForFunction(()=>window.__slBooted);
+  assert.equal(await phone.evaluate(()=>localStorage.getItem('somelimits-autosave-v1')),refinedAutosave);
+  console.log('PASS browser reload keeps an ordinary refined point below 0.5 m byte-for-byte');
   await phone.goto(sharedUrl);
   await phone.waitForFunction(()=>document.getElementById('toast').textContent.includes('as an unsaved copy'));
   assert.equal(await phone.locator('#inpName').inputValue(),'Touch workshop');

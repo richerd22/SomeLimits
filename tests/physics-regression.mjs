@@ -9,8 +9,8 @@ import * as THREE from 'three';
 const html = readFileSync(new URL('../play/index.html', import.meta.url), 'utf8');
 const coreSource = html.match(/\/\* === CORE START === \*\/([\s\S]*?)\/\* === CORE END === \*\//)?.[1];
 assert.ok(coreSource, 'game core markers missing');
-const { PRESETS, computeTrack, sampleAt, createRide, stepRide, analyzeRide, tryRideFix, smoothLocalNodes, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft } =
-  new Function('THREE', coreSource + '\nreturn {PRESETS, computeTrack, sampleAt, createRide, stepRide, analyzeRide, tryRideFix, smoothLocalNodes, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft};')(THREE);
+const { PRESETS, computeTrack, sampleAt, createRide, stepRide, analyzeRide, tryRideFix, smoothLocalNodes, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft, proposeElement, shortestAngleDelta } =
+  new Function('THREE', coreSource + '\nreturn {PRESETS, computeTrack, sampleAt, createRide, stepRide, analyzeRide, tryRideFix, smoothLocalNodes, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft, proposeElement, shortestAngleDelta};')(THREE);
 
 // Exact point layout from the Nov 2026 playtest share link, including the 47.5m climb.
 const userNodes = [
@@ -49,6 +49,39 @@ function lap(nodes) {
 function near(actual, expected, tolerance, what) {
   assert.ok(Math.abs(actual - expected) <= tolerance,
     what + ': expected ' + expected + ' +/- ' + tolerance + ', got ' + actual);
+}
+
+{
+  const starter = PRESETS.oval;
+  const original = JSON.stringify(starter);
+  const base = computeTrack(starter);
+  for (const kind of ['hill', 'loop', 'helix', 'corkscrew']) {
+    const result = proposeElement(starter, 0, true, kind, computeTrack, () => 0);
+    assert.ok(!result.error, kind + ': ' + result.error);
+    assert.equal(result.nodes[0], starter[0]);
+    assert.equal(result.nodes[result.selected + 1], starter[1]);
+    const {track} = lap(result.nodes);
+    assert.ok(track.curve.getTangent(0).dot(base.curve.getTangent(0)) > 0.999);
+    assert.ok(track.curve.getTangent((result.selected + 1) / result.nodes.length)
+      .dot(base.curve.getTangent(1 / starter.length)) > 0.999, kind + ' exit tangent');
+    const inserted = result.nodes.slice(1, result.selected + 1);
+    assert.ok(inserted.some(n => n.h > 5), kind + ' has a real rise');
+    if (kind === 'corkscrew') {
+      const bank = [starter[0], ...inserted, starter[1]];
+      near(bank.slice(1).reduce((turn, n, i) => turn + shortestAngleDelta(bank[i].bank, n.bank), 0),
+        360, 1e-6, 'corkscrew roll');
+    }
+    const rotated = starter.map(({x, z, ...node}) => ({...node, x: -z, z: x}));
+    const other = proposeElement(rotated, 0, true, kind, computeTrack, () => 0);
+    other.nodes.slice(1, other.selected + 1).forEach((n, i) => {
+      near(n.x, -inserted[i].z, 1e-8, kind + ' rotated X');
+      near(n.z, inserted[i].x, 1e-8, kind + ' rotated Z');
+    });
+    console.log('PASS ' + kind + ' inserts tangent to the Starter loop, rotates with its heading, and rides back to the station');
+  }
+  assert.match(proposeElement(starter, 0, true, 'hill', computeTrack, () => 2.3).error, /ground/);
+  assert.match(proposeElement(starter, 3, true, 'loop', computeTrack, () => 0).error, /reach the next point/);
+  assert.equal(JSON.stringify(starter), original);
 }
 
 /* Round 17 restored the sacred ride integrator and deliberately changed
