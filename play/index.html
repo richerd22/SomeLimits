@@ -4795,6 +4795,7 @@ addEventListener('keydown', e => {
       }
     }
     if (e.key.startsWith('Arrow') && editorView !== '3d' && !document.querySelector('.overlay.open')) {
+      if (tag === 'button' && e.target.closest('#rideWarningList, #btnRideWarnings')) return;
       e.preventDefault();
       nudgeSelectedNode(e.key, e.altKey ? .1 : e.shiftKey ? 5 : 1);
     }

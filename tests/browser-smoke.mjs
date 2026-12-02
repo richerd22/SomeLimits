@@ -382,6 +382,24 @@ try {
   await speedToggle.click();
   await warningButton.click();
   const highGFix=guide.getByRole('button',{name:'Fix Point 2: high vertical G',exact:true});
+  for(const view of ['top','side']){
+    await guide.locator(`[data-editor-view="${view}"]`).click();
+    for(const button of [highGFix,guide.locator('#btnHideRideWarnings'),warningButton]){
+      await button.press('ArrowDown');
+      assert.deepEqual(await guideState(),untouched,view+' arrows on warning buttons do not edit points');
+    }
+  }
+  await nameInput.fill('Warning keyboard test');
+  await highGFix.focus();
+  await highGFix.press('Control+z');
+  assert.deepEqual(await guideState(),untouched,'Ctrl+Z works from a warning-list button');
+  await highGFix.press('Meta+Shift+z');
+  assert.equal((await guideState()).name,'Warning keyboard test');
+  await highGFix.press('Control+s');
+  assert.ok(await guide.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-library-v1'))
+    .some(entry=>entry.name==='Warning keyboard test')));
+  await highGFix.press('Control+z');
+  console.log('PASS warning buttons keep native arrows and preserve undo, redo and quick-save');
   if(screenshots){
     await guide.locator('#btnFrameView').click();
     await guide.waitForFunction(()=>getComputedStyle(document.getElementById('toast')).display==='none');
