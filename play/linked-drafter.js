@@ -230,7 +230,7 @@ export function createLinkedDrafter({
       ctx.lineWidth=2.25;
       let previous=map(samples[0].pos), color=null;
       for(let i=1;i<samples.length;i++){
-        const nextColor=segmentColor(samples[i-1]);
+        const nextColor=segmentColor(samples[i-1],i-1);
         if(nextColor!==color){
           if(color!==null)ctx.stroke();
           ctx.strokeStyle=color=nextColor;

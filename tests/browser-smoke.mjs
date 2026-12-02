@@ -87,7 +87,13 @@ async function accelerateLaps(page){
     const html=await response.text();
     const update="if (mode === 'ride' && ride) poseRide(dt);";
     assert.ok(html.includes(update),'ride frame update not found');
-    await route.fulfill({response,body:html.replace(update,`if (mode === 'ride' && ride) {
+    await route.fulfill({response,body:html.replace('window.__slBooted = true;',`
+      window.__testDraftColors = () => {
+        const visible = speedRibbon?.visible ? speedRibbon : segmentRibbon;
+        return {speed: !!speedRibbon?.visible, segment: !!segmentRibbon?.visible,
+          colors: [...(visible?.geometry.attributes.color.array ?? [])]};
+      };
+      window.__slBooted = true;`).replace(update,`if (mode === 'ride' && ride) {
       if (window.__testFastLap) {
         for (let i = 0; i < 1199 && !ride.finished; i++) stepRide(track, ride, 1 / 60);
         poseRide(1 / 60);
@@ -332,6 +338,64 @@ try {
   assert.match(await warningButton.textContent(),/\(partial\)/);
   assert.equal(await guide.locator('#dsV').textContent(),'—');
   console.log('PASS long-lap preview marks warnings partial and withholds the unchecked Booster speed');
+  await warningButton.click();
+  const noFixState=await guideState();
+  await guide.getByRole('button',{name:'Fix Point 2: long minimum-speed crawl',exact:true}).click();
+  assert.match(await guide.locator('#rideFixStatus').textContent(),/Could not clear.*Track unchanged/);
+  assert.deepEqual(await guideState(),noFixState);
+  assert.equal(await guide.locator('#btnUndo').isDisabled(),true);
+
+  await guide.evaluate(()=>{
+    const nodes=[[-22,22,3],[-22,7,65],[-22,-7,3],[-22,-22,3],[22,-22,3],[22,22,3]]
+      .map(([x,z,h],i)=>({x,z,h,bank:0,station:i===0}));
+    localStorage.setItem('somelimits-autosave-v1',JSON.stringify({name:'Speed preview workshop',building:false,nodes}));
+  });
+  await guide.reload();
+  await guide.waitForFunction(()=>window.__slBooted);
+  await guide.locator('#btnStartBuild').click();
+  await warningButton.waitFor({state:'visible'});
+  const speedToggle=guide.locator('#btnSpeedColor');
+  const speedLegend=guide.locator('#speedLegend');
+  const untouched=await guideState();
+  assert.equal(await speedToggle.getAttribute('aria-pressed'),'false');
+  if(await guide.locator('#btnAdvanced').getAttribute('aria-expanded')==='false')
+    await guide.locator('#btnAdvanced').click();
+  if(!(await guide.locator('#linkedPane').isVisible())) await guide.locator('#btnLinkedPane').click();
+  const colors=()=>guide.evaluate(()=>window.__testDraftColors());
+  const linkedImage=()=>guide.locator('#linkedCanvas').evaluate(canvas=>canvas.toDataURL());
+  for(const view of ['top','side']){
+    await guide.locator(`[data-editor-view="${view}"]`).click();
+    const normal=await colors(), linked=await linkedImage();
+    assert.ok(normal.segment&&!normal.speed);
+    await speedToggle.click();
+    assert.equal(await speedLegend.isVisible(),true);
+    const heat=await colors();
+    assert.ok(heat.speed&&!heat.segment);
+    assert.notDeepEqual(heat.colors,normal.colors);
+    assert.notEqual(await linkedImage(),linked,'the linked canvas paints predicted speed');
+    await speedToggle.click();
+    assert.deepEqual(await colors(),normal,'turning speed colors off restores exact segment colors');
+    assert.equal(await linkedImage(),linked);
+  }
+  assert.deepEqual(await guideState(),untouched);
+  assert.equal(await guide.locator('#btnUndo').isDisabled(),true);
+  await speedToggle.click();
+  await warningButton.click();
+  const highGFix=guide.getByRole('button',{name:'Fix Point 2: high vertical G',exact:true});
+  if(screenshots){
+    await guide.locator('#btnFrameView').click();
+    await guide.waitForFunction(()=>getComputedStyle(document.getElementById('toast')).display==='none');
+    await guide.screenshot({path:path.join(screenshots,'somelimits-nl1-fixes-desktop.png')});
+  }
+  await highGFix.click();
+  assert.match(await guide.locator('#rideFixStatus').textContent(),/^Fixed Point 2/);
+  assert.ok((await guideState()).nodes[1].h<untouched.nodes[1].h);
+  await guide.waitForFunction(()=>!document.querySelector('[aria-label="Fix Point 2: high vertical G"]')||
+    document.getElementById('rideWarningList').hidden);
+  await guide.locator('#btnUndo').click();
+  assert.deepEqual(await guideState(),untouched);
+  console.log('PASS warning Fix commits cleared high G in one Undo step and rolls back an unverifiable fix');
+  console.log('PASS speed colors paint TOP, SIDE and the linked canvas; Off restores exact segment colors without an edit');
   assert.deepEqual(guideErrors,[]);
   await guidedDesktop.close();
 
@@ -770,6 +834,60 @@ try {
   assert.equal(await phone.locator('[data-editor-view="top"]').getAttribute('aria-pressed'),'true');
   assert.deepEqual(phoneErrors,[]);
   console.log('PASS 390x844 touch build: Starter loop, station, points, drag, inspector, close circuit and full lap');
+  await phone.evaluate(()=>{
+    const nodes=[[-25,25],[-25,-25],[25,-25],[25,25]].map(([x,z],i)=>({x,z,h:3,bank:0,station:i===0}));
+    localStorage.setItem('somelimits-autosave-v1',JSON.stringify({name:'Touch workshop',building:false,nodes}));
+    localStorage.setItem('somelimits-library-v1','[]');
+  });
+  await phone.reload();
+  await phone.waitForFunction(()=>window.__slBooted);
+  await phone.locator('#btnStartBuild').tap();
+  const phoneBeforeFix=await phoneDoc();
+  const phoneSpeed=phone.locator('#btnSpeedColor'), phoneShare=phone.locator('#btnShare');
+  await phoneWarning.waitFor({state:'visible'});
+  await phoneSpeed.tap();
+  await phone.locator('#speedLegend').waitFor({state:'visible'});
+  await phoneWarning.tap();
+  const crawlFix=phone.getByRole('button',{name:'Fix Point 2: long minimum-speed crawl',exact:true});
+  for(const button of [phoneSpeed,phoneShare,crawlFix]){
+    const box=await button.boundingBox();
+    assert.ok(box.width>=40&&box.height>=40,'phone ride-assist actions have 40px touch targets');
+  }
+  if(screenshots){
+    await phone.locator('#btnFrameView').tap();
+    await phone.waitForFunction(()=>getComputedStyle(document.getElementById('toast')).display==='none');
+    await phone.screenshot({path:path.join(screenshots,'somelimits-nl1-fixes-phone.png'),scale:'css'});
+  }
+  await crawlFix.tap();
+  assert.match(await phone.locator('#rideFixStatus').textContent(),/^Fixed Point 2/);
+  assert.equal((await phoneDoc()).nodes[1].boosterKmh,25);
+  await phone.locator('#btnPanel').tap();
+  await phone.locator('#btnUndo').tap();
+  assert.deepEqual(await phoneDoc(),phoneBeforeFix);
+  await phone.locator('#btnPanel').tap();
+  if(await phone.locator('#btnHideRideWarnings').isVisible()) await phone.locator('#btnHideRideWarnings').tap();
+  await phoneBuild.grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(baseURL).origin});
+  await phoneShare.tap();
+  await phone.waitForFunction(()=>document.getElementById('toast').textContent.includes('share link copied'));
+  const sharedUrl=await phone.evaluate(()=>navigator.clipboard.readText());
+  assert.match(sharedUrl,/\/play\/#c=[\w-]+$/);
+  assert.equal(new URL(phone.url()).hash,'','copying a link does not replace the address');
+  await phone.evaluate(()=>{
+    const doc=JSON.parse(localStorage.getItem('somelimits-autosave-v1'));
+    localStorage.setItem('somelimits-autosave-v1',JSON.stringify({...doc,name:'Unrelated local draft'}));
+  });
+  await phone.goto(sharedUrl);
+  await phone.waitForFunction(()=>document.getElementById('toast').textContent.includes('as an unsaved copy'));
+  assert.equal(await phone.locator('#inpName').inputValue(),'Touch workshop');
+  assert.equal((await phoneDoc()).name,'Unrelated local draft','opening a shared copy does not overwrite an autosave');
+  assert.equal(await phone.evaluate(()=>localStorage.getItem('somelimits-library-v1')),'[]');
+  for(const [hash,message] of [['%bad','Invalid share link'],['A'.repeat(65537),'Share link is too large']]){
+    await phone.evaluate(hash=>{ location.hash='c='+hash; },hash);
+    await phone.waitForFunction(message=>document.getElementById('toast').textContent.includes(message),message);
+    assert.equal(await phone.locator('#inpName').inputValue(),'Touch workshop');
+  }
+  assert.deepEqual(phoneErrors,[]);
+  console.log('PASS 390x844 touch: Fix crawl with Undo, Speed colors, clipboard share, unsaved link import and invalid/oversized rejection');
   await phoneBuild.close();
 
   // Mobile: 3x simulated device should render at 2x while preserving

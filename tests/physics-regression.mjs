@@ -9,8 +9,8 @@ import * as THREE from 'three';
 const html = readFileSync(new URL('../play/index.html', import.meta.url), 'utf8');
 const coreSource = html.match(/\/\* === CORE START === \*\/([\s\S]*?)\/\* === CORE END === \*\//)?.[1];
 assert.ok(coreSource, 'game core markers missing');
-const { PRESETS, computeTrack, sampleAt, createRide, stepRide, analyzeRide, smoothLocalNodes, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft } =
-  new Function('THREE', coreSource + '\nreturn {PRESETS, computeTrack, sampleAt, createRide, stepRide, analyzeRide, smoothLocalNodes, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft};')(THREE);
+const { PRESETS, computeTrack, sampleAt, createRide, stepRide, analyzeRide, tryRideFix, smoothLocalNodes, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft } =
+  new Function('THREE', coreSource + '\nreturn {PRESETS, computeTrack, sampleAt, createRide, stepRide, analyzeRide, tryRideFix, smoothLocalNodes, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft};')(THREE);
 
 // Exact point layout from the Nov 2026 playtest share link, including the 47.5m climb.
 const userNodes = [
@@ -108,11 +108,41 @@ assert.ok(fasterBoost.seconds < defaultBoost.seconds && defaultBoost.seconds < f
 assert.equal(decodeCoaster(encodeCoaster('booster',boostFlat(36))).nodes[0].boosterKmh,36);
 assert.equal(JSON.parse(serializeDraft('booster',boostFlat(400))).nodes[0].boosterKmh,80);
 const warnings = (nodes, track = computeTrack(nodes)) => analyzeRide(track, nodes.length).bySpan;
-for (const [name, nodes] of Object.entries(PRESETS))
-  assert.equal(warnings(nodes,presetLaps[name].track).size,0,name+' preset has no sustained warnings');
+for (const [name, nodes] of Object.entries(PRESETS)) {
+  const track = presetLaps[name].track;
+  const before = structuredClone(track.samples);
+  const preview = analyzeRide(track,nodes.length);
+  assert.equal(preview.bySpan.size,0,name+' preset has no sustained warnings');
+  assert.equal(preview.speeds.length,track.samples.length-1);
+  assert.ok(preview.speeds.every(speed=>Number.isFinite(speed) && speed>=0));
+  assert.ok(Math.max(...preview.speeds)-Math.min(...preview.speeds)>20);
+  assert.equal(JSON.stringify(track.samples),JSON.stringify(before),'preview never mutates ride samples');
+  const link = encodeCoaster(name,nodes);
+  const shared = decodeCoaster(link);
+  assert.equal(shared.name,name);
+  assert.equal(serializeCoaster(shared.name,shared.nodes),serializeCoaster(name,nodes));
+  assert.equal(encodeCoaster(shared.name,shared.nodes),link);
+}
+assert.equal(decodeCoaster('%%%'),null);
+assert.equal(decodeCoaster('A'.repeat(65537)),null);
+assert.equal(decodeCoaster(btoa(JSON.stringify({nodes:[...flatNodes,null]})).replace(/=+$/,'')),null);
 assert.ok(warnings(flatNodes,flat.track).get(1)?.has('long minimum-speed crawl'),
   'the unpowered flat lap warns on the actual crawling span');
 assert.equal(warnings(boostFlat(25),defaultBoost.track).size,0,'adding power clears the crawl');
+const crawl = 'long minimum-speed crawl', highG = 'high vertical G';
+const fixedCrawl = tryRideFix(flatNodes,1,crawl);
+assert.equal(fixedCrawl[1].segment,'booster');
+assert.equal(fixedCrawl[1].boosterKmh,25);
+assert.ok(!warnings(fixedCrawl).get(1)?.has(crawl));
+assert.deepEqual(fixedCrawl.filter((_,i)=>i!==1),flatNodes.filter((_,i)=>i!==1));
+assert.equal(flatNodes[1].segment,undefined,'trying a fix must not mutate the input document');
+const steep = [[-22,22,3],[-22,7,65],[-22,-7,3],[-22,-22,3],[22,-22,3],[22,22,3]]
+  .map(([x,z,h],i)=>({x,z,h,bank:0,station:i===0}));
+assert.ok(warnings(steep).get(1)?.has(highG));
+const fixedG = tryRideFix(steep,1,highG);
+assert.ok(!warnings(fixedG).get(1)?.has(highG));
+assert.ok(fixedG[1].h<steep[1].h);
+assert.equal(steep[1].h,65);
 const lateBooster = flatNodes.map((n,i)=>({...n,x:n.x*4.4,z:n.z*4.4,
   ...(i===2&&{segment:'booster',boosterKmh:36})}));
 const longLap = lap(lateBooster);
@@ -120,6 +150,8 @@ assert.equal(longLap.maxKmh,36,'the complete long lap reaches the late Booster')
 const partial = analyzeRide(longLap.track,lateBooster.length);
 assert.equal(partial.incomplete,true,'a lap beyond the preview budget must be marked partial');
 assert.equal(partial.maxKmh,null,'an unchecked late Booster must not yield a top-speed estimate');
+assert.equal(partial.speeds,null,'an incomplete preview cannot paint the whole lap');
+assert.equal(tryRideFix(lateBooster,1,crawl),null,'do not commit a fix that cannot be verified');
 assert.ok(partial.bySpan.get(1)?.has('long minimum-speed crawl'),'partial analysis retains warnings from the checked section');
 const hairpin = [[8,100],[8,0],...Array.from({length:7},(_,i)=>{
   const angle = -(i+1)*Math.PI/8;
