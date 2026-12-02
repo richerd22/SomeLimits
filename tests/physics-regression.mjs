@@ -30,8 +30,8 @@ const flatNodes = [
   {x:25,z:25,h:3,bank:0}
 ];
 
-function lap(nodes) {
-  const track = computeTrack(nodes);
+function lap(nodes, physicalSpans = false) {
+  const track = computeTrack(nodes, physicalSpans);
   const ride = createRide(track);
   const top = Math.max(...nodes.map(n => n.h));
   let firstLift = null, crest = null;
@@ -60,16 +60,30 @@ function near(actual, expected, tolerance, what) {
     assert.ok(!result.error, kind + ': ' + result.error);
     assert.equal(result.nodes[0], starter[0]);
     assert.equal(result.nodes[result.selected + 1], starter[1]);
-    const {track} = lap(result.nodes);
+    const {track} = lap(result.nodes, true);
     assert.ok(track.curve.getTangent(0).dot(base.curve.getTangent(0)) > 0.999);
     assert.ok(track.curve.getTangent((result.selected + 1) / result.nodes.length)
       .dot(base.curve.getTangent(1 / starter.length)) > 0.999, kind + ' exit tangent');
     const inserted = result.nodes.slice(1, result.selected + 1);
     assert.ok(inserted.some(n => n.h > 5), kind + ' has a real rise');
+    const spans = track.samples.map((_, i) =>
+      Math.floor(track.curve.getUtoTmapping(i / (track.samples.length - 1)) * result.nodes.length) % result.nodes.length);
+    const isClimb = i => spans[i] === result.selected + 1 || spans[i] === result.selected + 2;
+    const climb = track.samples.filter((_, i) => isClimb(i));
+    assert.ok(climb.length > 0 && climb.every(s => s.lift), kind + ' retains the lift on the Starter climb');
+    assert.ok(track.samples.every((s, i) => !s.lift || isClimb(i)),
+      kind + ' does not move its lift to another span');
     if (kind === 'corkscrew') {
       const bank = [starter[0], ...inserted, starter[1]];
       near(bank.slice(1).reduce((turn, n, i) => turn + shortestAngleDelta(bank[i].bank, n.bank), 0),
         360, 1e-6, 'corkscrew roll');
+      assert.ok(track.samples.some((s, i) => spans[i] <= result.selected && Math.abs(shortestAngleDelta(0, s.bankDeg)) > 90),
+        'the train rolls upside down within the Corkscrew');
+      assert.ok(track.samples.every((s, i) => spans[i] <= result.selected || Math.abs(shortestAngleDelta(0, s.bankDeg)) < 90),
+        'the train does not roll upside down on the original track');
+      const shared = decodeCoaster(encodeCoaster('Corkscrew', result.nodes, true));
+      assert.equal(shared.physicalSpans, true);
+      assert.deepEqual(computeTrack(shared.nodes, shared.physicalSpans).samples, track.samples);
     }
     const rotated = starter.map(({x, z, ...node}) => ({...node, x: -z, z: x}));
     const other = proposeElement(rotated, 0, true, kind, computeTrack, () => 0);
@@ -82,6 +96,11 @@ function near(actual, expected, tolerance, what) {
   assert.match(proposeElement(starter, 0, true, 'hill', computeTrack, () => 2.3).error, /ground/);
   assert.match(proposeElement(starter, 3, true, 'loop', computeTrack, () => 0).error, /reach the next point/);
   assert.equal(JSON.stringify(starter), original);
+  const inclined = [{...starter[0]}, {...starter[1], h: 13}, ...starter.slice(2)];
+  const splitLift = proposeElement(inclined, 0, true, 'hill', computeTrack, () => 0);
+  assert.ok(splitLift.nodes.slice(0, splitLift.selected + 1).every(n => n.lift), 'splitting an Auto climb retains its chain');
+  assert.equal(inclined[0].lift, undefined, 'the original Auto span is untouched');
+  console.log('PASS mapped Corkscrew rolls within its own spans and each insert keeps the original Starter climb powered');
 }
 
 {

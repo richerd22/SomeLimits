@@ -44,6 +44,9 @@ assert.equal(completed.building,undefined,'completed save format unchanged');
 const finished=parseCoasterJSON(JSON.stringify(completed));
 assert.equal(finished.building,undefined);
 assert.equal(finished.nodes.length,5);
+assert.equal(finished.physicalSpans,undefined,'legacy exports omit physical span mapping');
+assert.equal(parseCoasterJSON(serializeCoaster('mapped circuit',original,true)).physicalSpans,true);
+assert.equal(parseCoasterJSON(serializeDraft('mapped draft',original,true)).physicalSpans,true);
 assert.equal(parseCoasterJSON(JSON.stringify({app:'somelimits',nodes:original.slice(0,3)})),null,
   'unbranded short drafts cannot become a fake finished coaster');
 assert.equal(parseCoasterJSON(JSON.stringify({app:'somelimits',building:true,nodes:'not array'})),null,
@@ -71,7 +74,8 @@ const storage={setItem(k,v){if(full)throw Error('quota exceeded');writes.push({k
 const els={saveMsg:{textContent:''}};
 const toast=(msg,ms)=>toasts.push({msg,ms});
 const session=new Function('localStorage','els','toast','trackName','nodes','building',
- autosaveCode+'\nreturn {autosave,failed:()=>autosaveFailed,warning:AUTOSAVE_WARNING};')(
+ core+'\nlet physicalSpans = false;\n'+autosaveCode+
+ '\nreturn {autosave,failed:()=>autosaveFailed,warning:AUTOSAVE_WARNING};')(
  storage,els,toast,'unfinished build',original.slice(0,2),true);
 assert.equal(session.autosave(),true);
 assert.equal(session.failed(),false);
@@ -96,7 +100,7 @@ assert.equal(session.autosave(),false,'future failures are still announced');
 assert.equal(toasts.length,3);
 
 // Live UI is wired to the branded draft serializer and parser.
-assert.ok(script.includes("serializeDraft(trackName, nodes)"));
+assert.ok(script.includes("serializeDraft(trackName, nodes, physicalSpans)"));
 assert.ok(script.includes("nodes = parsed.nodes; building = !!parsed.building;"));
 assert.ok(script.includes("if (building && nodes.length < 2) framePlot();"));
 console.log('PASS: 0/1/2/3/5-node open drafts, canonical round-trip, finished schema, bounds/station, quota warning and recovery');

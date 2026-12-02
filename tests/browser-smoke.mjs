@@ -150,17 +150,25 @@ try {
   assert.equal(await rideButton.isEnabled(),true);
   assert.equal(await guide.locator('#selSegment').inputValue(),'auto');
   const element = guide.locator('#selElement');
+  let mappedCorkscrew;
   for(const kind of ['hill','loop','helix','corkscrew']){
     await element.selectOption(kind);
     await guide.locator('#btnAddElement').click();
     const withElement=await guideState();
     assert.ok(withElement.nodes.length>starter.nodes.length,kind+' inserts new points');
+    assert.equal(withElement.physicalSpans,true);
+    if(kind==='corkscrew') mappedCorkscrew=withElement;
     if(screenshots && kind==='loop')
       await guide.screenshot({path:path.join(screenshots,'somelimits-elements-desktop.png')});
     await finishBrowserLap(guide);
     await guide.locator('#btnLapEdit').click();
     await guide.locator('#btnUndo').click();
     assert.deepEqual(await guideState(),starter,kind+' restores the exact track in one Undo');
+    if(kind==='corkscrew'){
+      await guide.locator('#btnRedo').click();
+      assert.deepEqual(await guideState(),withElement,'Redo restores the mapping as well as the nodes');
+      await guide.locator('#btnUndo').click();
+    }
   }
   await guide.locator('#btnNextNode').click();
   await guide.locator('#btnNextNode').click();
@@ -438,6 +446,36 @@ try {
   assert.deepEqual(await guideState(),untouched);
   console.log('PASS warning Fix commits cleared high G in one Undo step and rolls back an unverifiable fix');
   console.log('PASS speed colors paint TOP, SIDE and the linked canvas; Off restores exact segment colors without an edit');
+  await guide.evaluate(doc=>localStorage.setItem('somelimits-autosave-v1',JSON.stringify(doc)),mappedCorkscrew);
+  await guide.reload();
+  await guide.waitForFunction(()=>window.__slBooted);
+  assert.deepEqual(await guideState(),mappedCorkscrew,'reload retains opt-in and geometry');
+  await guide.locator('#btnStartBuild').click();
+  await guide.locator('#btnSaveLib').click();
+  const libraryEntry=await guide.evaluate(name=>JSON.parse(localStorage.getItem('somelimits-library-v1'))
+    .find(entry=>entry.name===name),mappedCorkscrew.name);
+  assert.equal(libraryEntry.physicalSpans,true);
+  await guidedDesktop.grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(baseURL).origin});
+  await guide.locator('#btnShare').click();
+  await guide.locator('#toast').filter({hasText:'share link copied'}).waitFor();
+  const mappedLink=await guide.evaluate(()=>navigator.clipboard.readText());
+  await guide.evaluate(doc=>localStorage.setItem('somelimits-autosave-v1',JSON.stringify(doc)),starter);
+  await guide.reload();
+  await guide.waitForFunction(()=>window.__slBooted);
+  assert.deepEqual(await guideState(),starter);
+  await guide.goto(mappedLink);
+  await guide.locator('#toast').filter({hasText:'as an unsaved copy'}).waitFor();
+  assert.deepEqual(await guideState(),starter,'opening the link leaves local storage alone');
+  await nameInput.fill('Mapped share copy');
+  await nameInput.press('Tab');
+  assert.equal((await guideState()).physicalSpans,true,'the loaded link retains its mapping on first edit');
+  await guide.reload();
+  await guide.waitForFunction(()=>window.__slBooted);
+  await guide.locator('#btnStartLibrary').click();
+  await guide.locator('.libcard').filter({has:guide.locator('.nm',{hasText:new RegExp('^'+mappedCorkscrew.name+'$')})})
+    .getByRole('button',{name:'open',exact:true}).click();
+  assert.deepEqual(await guideState(),mappedCorkscrew,'library opens the mapped track exactly');
+  console.log('PASS physical-span mapping round-trips through autosave, share and library, and Undo restores legacy');
   assert.deepEqual(guideErrors,[]);
   await guidedDesktop.close();
 

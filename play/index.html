@@ -823,12 +823,13 @@ function arcOfPoint(samples, target, frac, closed, totalLen) {
 
 /* Build the sampled track: closed Catmull-Rom, parallel-transport
    (rotation-minimizing) frames, banking rolled on top. */
-function computeTrack(nodes) {
+function computeTrack(nodes, physicalSpans = false) {
   const N = nodes.length;
   const pts = nodes.map(n => new THREE.Vector3(n.x, n.h, n.z));
   const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal', 0.5);
   const pos = curve.getSpacedPoints(SAMPLES); // SAMPLES+1 pts, last == first
   const explicitSpans = nodes.some(n => segmentOverride(n.segment)) ? new Uint32Array(SAMPLES + 1) : null;
+  const mappedControls = physicalSpans ? new Float64Array(SAMPLES + 1) : null;
   /* height guardrail: the spline may bulge past its own segment's
      heights, but only a little. past ~1.5m of escape the bulge
      stops reading as "smooth" and starts reading as the track
@@ -844,6 +845,7 @@ function computeTrack(nodes) {
     const t = curve.getUtoTmapping(i / SAMPLES);
     const seg = Math.min(Math.floor(t * N), N - 1);
     if (explicitSpans) explicitSpans[i] = i === SAMPLES ? 0 : seg;
+    if (mappedControls) mappedControls[i] = t * N;
     const lo = Math.min(nodes[seg].h, nodes[(seg + 1) % N].h) - 1.5;
     const hi = Math.max(nodes[seg].h, nodes[(seg + 1) % N].h) + 1.5;
     pos[i].y = THREE.MathUtils.clamp(pos[i].y, lo, hi);
@@ -878,15 +880,13 @@ function computeTrack(nodes) {
   for (let i = 0; i <= SAMPLES; i++) {
     const p = pos[i % SAMPLES], tan = tans[i];
     if (i > 0) dist += pos[i].distanceTo(pos[i - 1]);
-    /* ROUND 17 REVERT (Grain): bank/lift attribution returns to the
-       round-16 baseline arc fraction. ChatGPT's true-curve-parameter
-       attribution (perf/cache-arc + lift branch) silently widened the
-       lift zone (225 -> 272 of 900 classic samples) and cut the classic
-       lap 47.8s -> 36.7s on its own - a fingerprint change hiding inside
-       a 'perf' change. Proven in the 2026-11-27 audit. */
+    /* Legacy circuits keep the round-16 equal fractions and ride
+       fingerprints. Element-edited circuits attach controls to the
+       actual spans so adding closely spaced points cannot shift them. */
     const f = (i / SAMPLES) * N;
-    const i0 = Math.floor(f) % N, i1 = (i0 + 1) % N;
-    const bankDeg = bankAt(nodes, f);
+    const controlF = mappedControls?.[i] ?? f;
+    const i0 = Math.floor(controlF) % N, i1 = (i0 + 1) % N;
+    const bankDeg = bankAt(nodes, controlF);
     const up = transported[i].clone().applyAxisAngle(tan, -THREE.MathUtils.degToRad(bankDeg)).normalize();
     const side = new THREE.Vector3().crossVectors(up, tan).normalize();
     const climb = nodes[i1].h - nodes[i0].h;
@@ -1110,17 +1110,17 @@ function analyzeRide(track, nodeCount) {
     stoppedAtStation: ride.finished && !ride.running && ride.s === track.stationS && ride.v === 0};
 }
 
-function tryRideFix(nodes, span, issue) {
+function tryRideFix(nodes, span, issue, physicalSpans = false) {
   if (!nodes[span] || !WARNING_RULES.some(rule => rule.label === issue)) return null;
   const next = structuredClone(nodes);
   if (issue === CRAWL_WARNING) {
     next[span].segment = 'booster';
     next[span].boosterKmh = boosterSpeed();
   } else if (!smoothLocalNodes(next, span, true)) return null;
-  const candidate = computeTrack(next);
+  const candidate = computeTrack(next, physicalSpans);
   if (candidate.totalLen <= 0 || !Number.isFinite(candidate.totalLen)) return null;
   if (issue === CRAWL_WARNING) {
-    const original = computeTrack(nodes);
+    const original = computeTrack(nodes, physicalSpans);
     if (candidate.samples.some((sm, i) => sm.span === span && sm.boost && original.samples[i].brake &&
         inStationBrakeRun(original.stationS, original.samples[i].s, original.totalLen))) return null;
   }
@@ -1149,13 +1149,16 @@ function proposeElement(list, index, closed, kind, compute, groundAt) {
   const offset = (run - width) / 2;
   const endBank = next?.bank ?? start.bank;
   const outgoing = next ? segmentFields(start) : {};
+  const splitChain = next && !outgoing.segment && (!!start.lift || rise >= 8);
+  const first = splitChain && !start.lift ? {...start, lift: true} : start;
   const points = [];
   const add = (fraction, height = 0, side = 0, roll = 0) => {
     const along = offset + width * fraction;
     const bank = lerpAngleDeg(start.bank, endBank, along / run) + roll;
     points.push({x: start.x + ux * along - uz * side,
       z: start.z + uz * along + ux * side,
-      h: start.h + grade * along + height, bank: (bank + 540) % 360 - 180, ...outgoing});
+      h: start.h + grade * along + height, bank: (bank + 540) % 360 - 180,
+      ...outgoing, ...(splitChain && {lift: true})});
   };
   add(0.05);
   const count = kind === 'hill' ? 8 : 16;
@@ -1182,7 +1185,7 @@ function proposeElement(list, index, closed, kind, compute, groundAt) {
   const joined = [start, ...points, ...(next ? [next] : [])];
   if (joined.slice(1).some((p, i) => Math.hypot(p.x - joined[i].x, p.h - joined[i].h, p.z - joined[i].z) < 0.1))
     return noRoom;
-  const nodes = [...list.slice(0, index + 1), ...points, ...list.slice(index + 1)];
+  const nodes = [...list.slice(0, index), first, ...points, ...list.slice(index + 1)];
   const proposed = compute(nodes);
   const last = index + points.length + (next ? 1 : 0);
   const spans = closed ? nodes.length : nodes.length - 1;
@@ -1220,7 +1223,10 @@ function lapInsight(ride) {
 }
 
 /* ---------------- formats: json / csv / share link ---------------- */
-function serializeCoaster(name, nodes) {
+function mappingFields(physicalSpans) {
+  return physicalSpans === true ? {physicalSpans: true} : {};
+}
+function serializeCoaster(name, nodes, physicalSpans) {
   /* export the sanitized form: every node carrying the same keys
      in the same order. import sanitizes anyway, so without this
      an export -> import -> export round-trip quietly changed the
@@ -1228,12 +1234,12 @@ function serializeCoaster(name, nodes) {
      canonical out, canonical in - the round-trip is a fixed
      point. (round-7 audit catch.) */
   const clean = sanitizeNodes(nodes);
-  return JSON.stringify({app: 'somelimits', version: 1, name, nodes: clean || nodes}, null, 1);
+  return JSON.stringify({app: 'somelimits', version: 1, name, nodes: clean || nodes, ...mappingFields(physicalSpans)}, null, 1);
 }
-function serializeDraft(name, nodes) {
+function serializeDraft(name, nodes, physicalSpans) {
   return JSON.stringify({
     app: 'somelimits', version: 1, name: String(name || 'new coaster').slice(0, 60),
-    building: true, nodes: sanitizeDraftNodes(nodes)
+    building: true, nodes: sanitizeDraftNodes(nodes), ...mappingFields(physicalSpans)
   }, null, 1);
 }
 function parseCoasterJSON(text) {
@@ -1241,12 +1247,13 @@ function parseCoasterJSON(text) {
   /* An open draft with four or more nodes must still import as open. */
   if (data && data.app === 'somelimits' && data.building === true) {
     const draft = sanitizeDraftNodes(data.nodes);
-    return draft && {name: String(data.name || 'new coaster').slice(0, 60), nodes: draft, building: true};
+    return draft && {name: String(data.name || 'new coaster').slice(0, 60), nodes: draft, building: true,
+      ...mappingFields(data.physicalSpans)};
   }
   if (Array.isArray(data)) { const n = sanitizeNodes(data); return n && {name: 'imported coaster', nodes: n}; }
   if (data && Array.isArray(data.nodes)) {
     const n = sanitizeNodes(data.nodes);
-    return n && {name: String(data.name || 'imported coaster').slice(0, 60), nodes: n};
+    return n && {name: String(data.name || 'imported coaster').slice(0, 60), nodes: n, ...mappingFields(data.physicalSpans)};
   }
   return null;
 }
@@ -1282,9 +1289,9 @@ function parseCSV(text) {
   nodes[low].station = true;
   return sanitizeNodes(nodes);
 }
-function encodeCoaster(name, nodes) {
+function encodeCoaster(name, nodes, physicalSpans) {
   const clean = sanitizeNodes(nodes);   // canonical form, same as serializeCoaster
-  const json = JSON.stringify({name, nodes: clean || nodes});
+  const json = JSON.stringify({name, nodes: clean || nodes, ...mappingFields(physicalSpans)});
   const bytes = new TextEncoder().encode(json);
   let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -1299,7 +1306,7 @@ function decodeCoaster(str) {
     const data = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(bytes));
     const n = data && sanitizeNodes(data.nodes);
     return n && n.length === data.nodes.length ?
-      {name: String(data.name || 'shared coaster').slice(0, 60), nodes: n} : null;
+      {name: String(data.name || 'shared coaster').slice(0, 60), nodes: n, ...mappingFields(data.physicalSpans)} : null;
   } catch { return null; }
 }
 /* === CORE END === */
@@ -1308,6 +1315,7 @@ function decodeCoaster(str) {
    APP - rendering, editor, ride, library, exports
    ================================================================ */
 let nodes = structuredClone(PRESETS.classic);
+let physicalSpans = false;
 let trackName = 'classic circuit';
 let selected = 0;
 let mode = 'edit';           // 'edit' | 'ride'
@@ -2172,7 +2180,7 @@ function renderRideWarnings() {
   trackGroup.add(warningRibbon);
 }
 function syncRideWarnings() {
-  const key = building ? '' : JSON.stringify(nodes);
+  const key = building ? '' : JSON.stringify([physicalSpans, nodes]);
   if (key !== warningKey) {
     warningKey = key;
     clearTimeout(warningTimer);
@@ -2195,7 +2203,7 @@ function buildTrack() {
   cancelTrackPreview();
   rebuildPlotDistanceIndex();
   if (building && nodes.length < 2) { buildLoneStation(); return; }
-  track = building ? computeOpenTrack(nodes) : computeTrack(nodes);
+  track = building ? computeOpenTrack(nodes) : computeTrack(nodes, physicalSpans);
   const hasLift = track.samples.some(s => s.lift);
   if (prevLiftSeen === false && hasLift && gestureActive &&
       performance.now() > liftToastMutedUntil) {
@@ -3128,6 +3136,7 @@ function closeLoop() {
 function addStarterLoop() {
   if (mode !== 'edit' || !building || nodes.length) return;
   nodes = structuredClone(PRESETS.oval);
+  physicalSpans = false;
   selected = 0;
   building = false;
   buildTrack();
@@ -3325,7 +3334,7 @@ $('btnCloseCircuit').addEventListener('click', () => {
 $('btnStarterLoop').addEventListener('click', addStarterLoop);
 function applyRideFix(span, issue) {
   if (mode !== 'edit' || building || !warningResult?.bySpan.get(span)?.has(issue)) return;
-  const next = tryRideFix(nodes, span, issue);
+  const next = tryRideFix(nodes, span, issue, physicalSpans);
   if (next) {
     selected = span;
     commit(next);
@@ -3484,7 +3493,7 @@ let history = [], hIndex = -1;
    share link, NL2 CSV and JSON export document schemas stay untouched.
    Otherwise undoing then redoing a DROP leaves the selection on the
    penultimate point and the next arrow edits the wrong control node. */
-function snapshot(nextNodes) { return {name: trackName, nodes: structuredClone(nextNodes), building, selected}; }
+function snapshot(nextNodes) { return {name: trackName, nodes: structuredClone(nextNodes), building, selected, physicalSpans}; }
 function commit(nextNodes = nodes, persist = true) {
   history = history.slice(0, hIndex + 1);
   history.push(snapshot(nextNodes));
@@ -3497,6 +3506,7 @@ function commit(nextNodes = nodes, persist = true) {
 function applyState(st) {
   trackName = st.name; nodes = structuredClone(st.nodes);
   building = !!st.building;
+  physicalSpans = st.physicalSpans;
   selected = nodes.length ?
     THREE.MathUtils.clamp(Number.isInteger(st.selected) ? st.selected : selected, 0, nodes.length - 1) : 0;
   liftToastMutedUntil = performance.now() + 2500; // a restored lift is not a newborn lift
@@ -3539,7 +3549,7 @@ const AUTOSAVE_WARNING = 'autosave failed - export JSON before closing this tab.
 let autosaveFailed = false;
 function autosave() {
   try {
-    localStorage.setItem('somelimits-autosave-v1', JSON.stringify({name: trackName, nodes, building}));
+    localStorage.setItem('somelimits-autosave-v1', JSON.stringify({name: trackName, nodes, building, ...mappingFields(physicalSpans)}));
     if (autosaveFailed) {
       autosaveFailed = false;
       if (els.saveMsg.textContent === AUTOSAVE_WARNING) els.saveMsg.textContent = 'autosave working again.';
@@ -3804,7 +3814,7 @@ function addNode() {
 function addTrackElement() {
   if (mode !== 'edit') return;
   const picker = $('selElement');
-  const result = proposeElement(nodes, selected, !building, picker.value, building ? computeOpenTrack : computeTrack,
+  const result = proposeElement(nodes, selected, !building, picker.value, building ? computeOpenTrack : list => computeTrack(list, true),
     (x, z, list) => {
       let distanceSq = Infinity;
       for (let i = 0; i < list.length; i++)
@@ -3812,6 +3822,7 @@ function addTrackElement() {
       return terrainHeightAt(x, z, Math.sqrt(distanceSq));
     });
   if (result.error) { toast(result.error, 4500); return; }
+  physicalSpans = true;
   selected = result.selected;
   commit(result.nodes);
   buildTrack();
@@ -3985,6 +3996,7 @@ document.querySelectorAll('[data-preset]').forEach(btn => btn.addEventListener('
     presetArmBtn = null; presetArmUntil = 0;
   }
   nodes = structuredClone(PRESETS[btn.dataset.preset]);
+  physicalSpans = false;
   liftToastMutedUntil = performance.now() + 2500; // a loaded lift is not a newborn lift
   building = false;
   trackName = PRESET_NAMES[btn.dataset.preset] || btn.dataset.preset;
@@ -4027,6 +4039,7 @@ function newDocument() {
     $('btnNew').textContent = '+ new coaster'; $('btnStartNew').textContent = '-> + new coaster';
   }
   nodes = [];
+  physicalSpans = false;
   building = true;
   trackName = 'new coaster';
   selected = 0;
@@ -4620,8 +4633,8 @@ const LIB_KEY = 'somelimits-library-v1';
    every coaster. Cache only while the page is open. */
 const libraryBlueprints = new Map();
 const MAX_LIBRARY_BLUEPRINTS = 40;
-function libraryNodes(entry) {
-  return entry.recoveredAutosave ? JSON.parse(entry.recoveredAutosave).nodes : entry.nodes;
+function libraryDocument(entry) {
+  return entry.recoveredAutosave ? JSON.parse(entry.recoveredAutosave) : entry;
 }
 function libraryBlueprint(entry) {
   const signature = entry.recoveredAutosave ?? JSON.stringify(entry.nodes);
@@ -4634,7 +4647,7 @@ function libraryBlueprint(entry) {
     return cached.src;
   }
   try {
-    const src = blueprint(libraryNodes(entry));
+    const src = blueprint(libraryDocument(entry).nodes);
     libraryBlueprints.delete(entry.id);
     libraryBlueprints.set(entry.id, {signature, src});
     if (libraryBlueprints.size > MAX_LIBRARY_BLUEPRINTS) {
@@ -4698,18 +4711,20 @@ function preservePreviousAutosave() {
     if (validLocalNodes(points, open)) {
       const previousName = String(previous.name || 'untitled coaster');
       const serialized = JSON.stringify(points);
-      if (previousName === trackName && open === building && serialized === JSON.stringify(nodes)) return true;
+      const mapped = previous.physicalSpans === true;
+      if (previousName === trackName && open === building && mapped === physicalSpans &&
+          serialized === JSON.stringify(nodes)) return true;
       const lib = loadLib();
       if (lib.some(entry => entry.recoveredAutosave === raw ||
           (!!entry.building === open && (entry.name === previousName || entry.recoveredFrom === previousName) &&
-          JSON.stringify(entry.nodes) === serialized))) return true;
+          (entry.physicalSpans === true) === mapped && JSON.stringify(entry.nodes) === serialized))) return true;
       const base = 'Recovered draft: ' + previousName;
       let name = base.slice(0, 60), suffix = 2;
       while (name === trackName || lib.some(entry => entry.name === name)) {
         const tail = ' (' + suffix++ + ')';
         name = base.slice(0, 60 - tail.length) + tail;
       }
-      const geometry = open ? points.length >= 2 ? computeOpenTrack(points) : null : computeTrack(points);
+      const geometry = open ? points.length >= 2 ? computeOpenTrack(points) : null : computeTrack(points, mapped);
       const recovered = {
         id: 'recovered-' + Date.now().toString(36), name, recoveredAutosave: raw,
         updatedAt: new Date().toISOString(), ...(open && {building: true}),
@@ -4732,6 +4747,7 @@ function saveToLibrary() {
   const entry = {
     id: Date.now().toString(36), name: trackName, updatedAt: new Date().toISOString(),
     nodes: structuredClone(nodes),
+    ...mappingFields(physicalSpans),
     stats: {len: Math.round(st.lengthM), maxH: Math.round(st.maxHeightM * 10) / 10, count: st.nodeCount}
   };
   const existing = lib.findIndex(e => !e.building && e.name === trackName);
@@ -4775,7 +4791,10 @@ function renderLib() {
           return;
         }
         libArmId = null;
-        trackName = entry.name; nodes = structuredClone(libraryNodes(entry)); building = !!entry.building; selected = Math.max(0, nodes.findIndex(n => n.station));
+        const saved = libraryDocument(entry);
+        trackName = entry.name; nodes = structuredClone(saved.nodes); building = !!entry.building;
+        physicalSpans = saved.physicalSpans === true;
+        selected = Math.max(0, nodes.findIndex(n => n.station));
         setMode('edit'); buildTrack(); resetHistory(); frameTrack();
         $('libraryScreen').classList.remove('open');
         toast('loaded "' + entry.name + '".');
@@ -4842,11 +4861,11 @@ $('btnExportJson').addEventListener('click', () => {
   if (building) {
     /* Unfinished work is still worth backing up. This is the
        rescue route when localStorage cannot accept another edit. */
-    download(fileSlug() + '.somelimits-draft.json', serializeDraft(trackName, nodes), 'application/json');
+    download(fileSlug() + '.somelimits-draft.json', serializeDraft(trackName, nodes, physicalSpans), 'application/json');
     toast('open draft exported. you can import it and keep building.');
     return;
   }
-  download(fileSlug() + '.somelimits.json', serializeCoaster(trackName, nodes), 'application/json');
+  download(fileSlug() + '.somelimits.json', serializeCoaster(trackName, nodes, physicalSpans), 'application/json');
 });
 $('btnExportCsv').addEventListener('click', () => {
   if (building) { toast('that exports a finished circuit - close the loop first.'); return; }
@@ -4862,7 +4881,7 @@ $('btnPng').addEventListener('click', () => {
 });
 $('btnShare').addEventListener('click', async () => {
   if (building) { toast('share links carry finished circuits - close the loop first.'); return; }
-  const payload = encodeCoaster(trackName, nodes);
+  const payload = encodeCoaster(trackName, nodes, physicalSpans);
   if (payload.length > MAX_SHARE_LENGTH) {
     toast('This coaster is too large for a share link. Export JSON instead.', 6500);
     return;
@@ -4883,6 +4902,7 @@ $('fileImp').addEventListener('change', e => {
     } catch {}
     if (parsed) {
       trackName = parsed.name; nodes = parsed.nodes; building = !!parsed.building;
+      physicalSpans = parsed.physicalSpans === true;
       selected = Math.max(0, nodes.findIndex(n => n.station));
       buildTrack(); resetHistory();
       if (building && nodes.length < 2) framePlot();
@@ -5154,6 +5174,7 @@ function openSharedTrack({shared, hash}) {
   activeShareHash = hash;
   trackName = shared.name;
   nodes = shared.nodes;
+  physicalSpans = shared.physicalSpans === true;
   building = false;
   selected = Math.max(0, nodes.findIndex(n => n.station));
   for (const id of ['titleScreen', 'lapScreen', 'libraryScreen', 'manualScreen'])
@@ -5187,6 +5208,7 @@ addEventListener('hashchange', () => {
         if (restored) {
           nodes = restored;
           building = open;
+          physicalSpans = auto.physicalSpans === true;
           trackName = String(auto.name || 'untitled coaster');
         }
       }
