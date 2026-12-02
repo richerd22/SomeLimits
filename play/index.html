@@ -1148,13 +1148,14 @@ function proposeElement(list, index, closed, kind, compute, groundAt) {
   const width = Math.min(run, 36);
   const offset = (run - width) / 2;
   const endBank = next?.bank ?? start.bank;
+  const outgoing = next ? segmentFields(start) : {};
   const points = [];
   const add = (fraction, height = 0, side = 0, roll = 0) => {
     const along = offset + width * fraction;
     const bank = lerpAngleDeg(start.bank, endBank, along / run) + roll;
     points.push({x: start.x + ux * along - uz * side,
       z: start.z + uz * along + ux * side,
-      h: start.h + grade * along + height, bank: (bank + 540) % 360 - 180});
+      h: start.h + grade * along + height, bank: (bank + 540) % 360 - 180, ...outgoing});
   };
   add(0.05);
   const count = kind === 'hill' ? 8 : 16;

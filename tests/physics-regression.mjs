@@ -84,6 +84,19 @@ function near(actual, expected, tolerance, what) {
   assert.equal(JSON.stringify(starter), original);
 }
 
+{
+  for (const segment of ['booster','lift','brakes','normal']) {
+    const configured = [{...PRESETS.oval[0], segment, ...(segment === 'booster' && {boosterKmh: 47})},
+      ...PRESETS.oval.slice(1)];
+    const {nodes, selected} = proposeElement(configured, 0, true, 'hill', computeTrack, () => 0);
+    const affected = computeTrack(nodes).samples.filter(s => s.span <= selected);
+    assert.ok(affected.length > 0);
+    assert.ok(affected.every(s => s.override === segment), segment + ' must cover every piece of the split span');
+    if (segment === 'booster') assert.ok(affected.every(s => s.boost === 47 / 3.6), 'split Booster keeps its target');
+  }
+  console.log('PASS splitting a configured span preserves its type and Booster speed across the full insert');
+}
+
 /* Round 17 restored the sacred ride integrator and deliberately changed
    only LIFT_SPEED from 5.2 to 7.0 m/s. These values lock that documented,
    provisional baseline: never rebaseline merely to make a physics change
