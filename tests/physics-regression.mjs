@@ -113,6 +113,42 @@ function near(actual, expected, tolerance, what) {
 }
 
 {
+  const setups = {...PRESETS, starter: structuredClone(PRESETS.oval)};
+  for (const [name, original] of Object.entries(setups)) {
+    const baseline = computeTrack(original);
+    const existingInversions = new Set(baseline.samples.flatMap((s, i) =>
+      name === 'loop' && s.up.y <= 0
+        ? [Math.floor(baseline.curve.getUtoTmapping(i / (baseline.samples.length - 1)) * original.length)]
+        : []));
+    for (const kind of ['hill', 'loop', 'helix', 'corkscrew']) {
+      const result = proposeElement(original, 0, true, kind, computeTrack, () => 0);
+      assert.ok(!result.error, name + ' ' + kind + ': ' + result.error);
+      for (let point = 1; point <= result.selected; point++) {
+        for (const delta of [1, -1]) {
+          const label = `${name} ${kind}, point ${point} nudged ${delta} m`;
+          const nodes = result.nodes.map((n, i) => i === point ? {...n, h: Math.round((n.h + delta) * 10) / 10} : n);
+          const track = computeTrack(nodes, true);
+          const unbanked = computeTrack(nodes.map(n => ({...n, bank: 0})), true);
+          for (const [i, sample] of track.samples.entries()) {
+            const span = sample.nodeSeg - result.selected;
+            if (span <= 0 || existingInversions.has(span)) continue;
+            assert.ok(unbanked.samples[i].up.y > 0, label + ' inverted the frame on original span ' + span);
+            if (Math.abs(shortestAngleDelta(0, sample.bankDeg)) < 90)
+              assert.ok(sample.up.y > 0, label + ' inverted the ride on original span ' + span);
+          }
+          assert.ok(track.samples.every((s, i, samples) => i === 0 || s.up.dot(samples[i - 1].up) > 0),
+            label + ' produced an abrupt frame flip');
+          if (existingInversions.size)
+            assert.ok(track.samples.some(s => existingInversions.has(s.nodeSeg - result.selected) && s.up.y < -0.5),
+              label + ' removed the original loop inversion');
+        }
+      }
+    }
+  }
+  console.log('PASS nudging every inserted point both ways keeps untouched frames upright, except existing inversions');
+}
+
+{
   for (const segment of ['booster','lift','brakes','normal']) {
     const configured = [{...PRESETS.oval[0], segment, ...(segment === 'booster' && {boosterKmh: 47})},
       ...PRESETS.oval.slice(1)];

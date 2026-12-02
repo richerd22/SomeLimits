@@ -838,9 +838,8 @@ function anchoredTrackFrames(tans, fallback) {
 
   // Carry the signed reference through steep arcs, where projecting world up
   // can hide an inversion or swing sharply as the tangent passes vertical.
-  const bridges = new Map();
+  const bridges = [];
   const q = new THREE.Quaternion();
-  let parity = 1, weakest;
   for (let k = 0; k < anchor.length; k++) {
     const start = anchor[k], end = anchor[k + 1] ?? anchor[0] + count;
     if (end === start + 1) continue;
@@ -850,31 +849,40 @@ function anchoredTrackFrames(tans, fallback) {
       up = up.clone().applyQuaternion(q.setFromUnitVectors(tans[(j - 1) % count], tans[i]));
       if (j < end) frames[i] = up;
     }
-    const alignment = up.dot(frames[end % count]);
-    const bridge = {end, up, sign: alignment < 0 ? -1 : 1, confidence: Math.abs(alignment)};
-    bridges.set(start, bridge);
-    parity *= bridge.sign;
-    if (!weakest || bridge.confidence < weakest.confidence) weakest = bridge;
+    bridges.push({start, end, up, reverses: up.dot(frames[end % count]) < 0});
   }
-  // A closed frame must return to the same orientation at the seam.
-  if (parity < 0) weakest.sign *= -1;
 
-  let sign = 1;
-  const cross = new THREE.Vector3();
-  for (const i of anchor) {
-    const bridge = bridges.get(i);
-    frames[i].multiplyScalar(sign);
-    if (!bridge) continue;
-    const j = bridge.end % count;
-    const target = frames[j];
-    const twist = Math.atan2(cross.crossVectors(bridge.up, target).dot(tans[j]) * bridge.sign,
-      bridge.up.dot(target) * bridge.sign);
-    for (let k = i + 1; k < bridge.end; k++) {
-      const index = k % count;
-      frames[index].applyAxisAngle(tans[index], twist * (k - i) / (bridge.end - i)).multiplyScalar(sign);
-    }
-    sign *= bridge.sign;
+  // Only invert between the two legs of a geometric loop. An isolated
+  // steep turn must not change the reference for the rest of the circuit.
+  const inverted = new Uint8Array(count);
+  const heading = i => new THREE.Vector3(tans[i % count].x, 0, tans[i % count].z).normalize();
+  for (let k = 0; k < bridges.length && bridges.length > 1; k++) {
+    const entry = bridges[k], exit = bridges[(k + 1) % bridges.length];
+    if (!entry.reverses || !exit.reverses ||
+        tans[(entry.start + 1) % count].y <= 0 || tans[(exit.start + 1) % count].y >= 0) continue;
+    const intoLoop = heading(entry.start), outOfLoop = heading(exit.end);
+    if (intoLoop.dot(outOfLoop) <= 0) continue;
+    const forward = intoLoop.add(outOfLoop);
+    const topEnd = exit.start < entry.end ? exit.start + count : exit.start;
+    let i = entry.end;
+    while (i <= topEnd && heading(i).dot(forward) < 0) i++;
+    if (i <= topEnd) continue;
+    for (i = entry.end; i <= topEnd; i++) inverted[i % count] = 1;
   }
+
+  const cross = new THREE.Vector3();
+  for (const {start, end, up} of bridges) {
+    const i = start % count, j = end % count, target = frames[j];
+    const sign = inverted[i] ? -1 : 1;
+    const relativeSign = inverted[i] === inverted[j] ? 1 : -1;
+    const twist = Math.atan2(cross.crossVectors(up, target).dot(tans[j]) * relativeSign,
+      up.dot(target) * relativeSign);
+    for (let k = start + 1; k < end; k++) {
+      const index = k % count;
+      frames[index].applyAxisAngle(tans[index], twist * (k - start) / (end - start)).multiplyScalar(sign);
+    }
+  }
+  for (const i of anchor) if (inverted[i]) frames[i].negate();
   frames[count] = frames[0].clone();
   return frames;
 }
