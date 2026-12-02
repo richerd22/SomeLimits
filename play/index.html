@@ -896,8 +896,7 @@ function computeTrack(nodes) {
      the exact answer is still 0, so nothing established moves. */
   const stationS = arcOfPoint(samples, pts[stIdx], stIdx / N, true, totalLen);
   for (const sm of samples) {
-    const dToStation = ((stationS - sm.s) % totalLen + totalLen) % totalLen;
-    sm.brake = sm.override ? sm.override === 'brakes' : dToStation < 32 && dToStation > 0.5;
+    sm.brake = sm.override ? sm.override === 'brakes' : inStationBrakeRun(stationS, sm.s, totalLen);
   }
   /* ROUND 17 REVERT (Grain): no poweredFlat. ChatGPT's station-tire
      drive for flat circuits un-decided a question round 16 explicitly
@@ -905,6 +904,11 @@ function computeTrack(nodes) {
      160.9s -> 34.6s. Flat circuits crawl at the min-speed floor again
      until Richard decides otherwise. */
   return {samples, totalLen, stationS, curve};
+}
+
+function inStationBrakeRun(stationS, s, totalLen) {
+  const dToStation = ((stationS - s) % totalLen + totalLen) % totalLen;
+  return dToStation < 32 && dToStation > 0.5;
 }
 
 function sampleAt(track, s) {
@@ -1052,7 +1056,7 @@ function analyzeRide(track, nodeCount) {
     sm.span ?? (i === SAMPLES ? 0 : Math.min(nodeCount - 1, Math.floor(track.curve.getUtoTmapping(i / SAMPLES) * nodeCount))));
   const bySpan = new Map();
   if (!Number.isFinite(track.totalLen) || track.totalLen <= 0)
-    return {spans, bySpan, incomplete: false, maxKmh: null, speeds: null};
+    return {spans, bySpan, incomplete: false, maxKmh: null, speeds: null, stoppedAtStation: false};
   const dt = 1 / 30;
   const ride = createRide(track);
   const speeds = new Float32Array(SAMPLES).fill(-1);
@@ -1091,7 +1095,8 @@ function analyzeRide(track, nodeCount) {
     }
   }
   return {spans, bySpan, incomplete: !ride.finished, maxKmh: ride.finished ? Math.round(ride.maxV * 3.6) : null,
-    speeds: ride.finished ? speeds : null};
+    speeds: ride.finished ? speeds : null,
+    stoppedAtStation: ride.finished && !ride.running && ride.s === track.stationS && ride.v === 0};
 }
 
 function tryRideFix(nodes, span, issue) {
@@ -1103,8 +1108,10 @@ function tryRideFix(nodes, span, issue) {
   } else if (!smoothLocalNodes(next, span, true)) return null;
   const candidate = computeTrack(next);
   if (candidate.totalLen <= 0 || !Number.isFinite(candidate.totalLen)) return null;
+  if (issue === CRAWL_WARNING && candidate.samples.some(sm => sm.span === span && sm.boost &&
+      inStationBrakeRun(candidate.stationS, sm.s, candidate.totalLen))) return null;
   const result = analyzeRide(candidate, next.length);
-  return !result.incomplete && !result.bySpan.get(span)?.has(issue) ? next : null;
+  return result.stoppedAtStation && !result.bySpan.get(span)?.has(issue) ? next : null;
 }
 
 /* Expose what the physics actually did on the lap, not an estimate

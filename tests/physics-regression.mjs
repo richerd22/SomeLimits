@@ -42,6 +42,8 @@ function lap(nodes) {
     stepRide(track, ride, 1 / 60);
   }
   assert.ok(ride.finished, 'lap never finished');
+  assert.equal(ride.s,track.stationS,'the train returns to the station');
+  assert.equal(ride.v,0,'the train stops at the station');
   return {seconds:ride.time, maxKmh:Math.round(ride.maxV * 3.6), firstLift, crest, track};
 }
 function near(actual, expected, tolerance, what) {
@@ -136,6 +138,16 @@ assert.equal(fixedCrawl[1].boosterKmh,25);
 assert.ok(!warnings(fixedCrawl).get(1)?.has(crawl));
 assert.deepEqual(fixedCrawl.filter((_,i)=>i!==1),flatNodes.filter((_,i)=>i!==1));
 assert.equal(flatNodes[1].segment,undefined,'trying a fix must not mutate the input document');
+const closingSpan = flatNodes.length - 1;
+assert.ok(warnings(flatNodes,flat.track).get(closingSpan)?.has(crawl));
+assert.ok(computeTrack(typed(flatNodes,closingSpan,'booster')).samples
+  .some((sm,i)=>flat.track.samples[i].brake && sm.boost && !sm.brake),
+  'the crawl on the closing span shares its span with the automatic brakes');
+assert.equal(tryRideFix(flatNodes,closingSpan,crawl),null,'a crawl fix must not replace station brakes');
+const fixedCrawlLap = lap(fixedCrawl);
+assert.deepEqual(fixedCrawlLap.track.samples.map(sm=>sm.brake),flat.track.samples.map(sm=>sm.brake));
+assert.equal(analyzeRide(fixedCrawlLap.track,fixedCrawl.length).stoppedAtStation,true);
+console.log('PASS crawl Fix rejects overlaps with automatic brakes; an accepted Booster preserves the brake run and stops at the station');
 const steep = [[-22,22,3],[-22,7,65],[-22,-7,3],[-22,-22,3],[22,-22,3],[22,22,3]]
   .map(([x,z,h],i)=>({x,z,h,bank:0,station:i===0}));
 assert.ok(warnings(steep).get(1)?.has(highG));
