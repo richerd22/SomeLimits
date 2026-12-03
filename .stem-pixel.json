@@ -1,0 +1,13 @@
+{
+  "pixel": "1106684958853714",
+  "pages": 3,
+  "injected": 2,
+  "already": 0,
+  "notes_added": 0,
+  "no_head": 0,
+  "pending": ["play/index.html"],
+  "pending_reason": "207 KB single file - inject locally, not via the GitHub connector",
+  "when": "2026-11-19T05:53:10+00:00",
+  "verified": "2026-12-03T05:58:00+00:00",
+  "mode": "write"
+}
