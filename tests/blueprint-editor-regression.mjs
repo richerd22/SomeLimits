@@ -6,6 +6,43 @@ const html=readFileSync(new URL('../play/index.html',import.meta.url),'utf8');
 const moduleScript=html.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
 assert.ok(moduleScript,'the game module exists');
 new Function(moduleScript.replace(/^import[^\n]*\n/gm,'')); // browser JS syntax
+const guideSource=moduleScript.match(/function buildGuide\([\s\S]*?\n}/)?.[0];
+assert.ok(guideSource,'the persistent guide must use the production step selector');
+const buildGuide=new Function(guideSource+'; return buildGuide;')();
+assert.match(buildGuide(true,0,false,'top','Click')[1],/place your station/);
+assert.match(buildGuide(true,0,false,'side','Click')[1],/Switch to TOP/);
+assert.match(buildGuide(true,1,false,'top','Tap')[1],/^Tap.*3 more points at the current height/);
+assert.match(buildGuide(true,3,false,'side','Click')[1],/1 more point at the height you choose/);
+assert.match(buildGuide(true,2,false,'3d','Click')[1],/2 more points at 3 m/);
+assert.match(buildGuide(true,4,true,'top','Click')[1],/Press Close circuit/);
+assert.match(buildGuide(false,4,false,'top','Click')[1],/Press RIDE IT/);
+console.log('PASS persistent build guide selects station, points, closure and test ride by editor state');
+const closeLoopSource=moduleScript.match(/function closeLoop\([\s\S]*?\n}/)?.[0];
+assert.ok(closeLoopSource,'the production closure action must be available');
+const closeDraft=new Function('nodes', `
+  let building=true,selected=nodes.length-1,track={samples:[]},saved;
+  const buildTrack=()=>{},trackData=()=>({maxDropM:15}),toast=()=>{};
+  const commit=()=>{saved={building,selected,nodes:structuredClone(nodes)};};
+  ${closeLoopSource}
+  closeLoop();
+  return saved;
+`);
+const approach=[
+  {x:0,z:0,h:3,bank:0,station:true},
+  {x:0,z:35,h:18,bank:0},
+  {x:25,z:30,h:22,bank:0},
+  {x:25,z:0,h:20,bank:0}
+];
+const elevated={x:0,z:0,h:18,bank:0};
+assert.deepEqual(closeDraft([...approach,elevated]),{
+  building:false,selected:0,nodes:[...approach,elevated]
+},'a point directly above the station is not a duplicate');
+const redundant={x:0.8,z:0.8,h:3,bank:0};
+assert.deepEqual(closeDraft([...approach,redundant]).nodes,approach,
+  'a redundant endpoint at station height is still removed');
+assert.deepEqual(closeDraft([...approach.slice(0,3),redundant]).nodes,[...approach.slice(0,3),redundant],
+  'closure still keeps at least four vertices');
+console.log('PASS closure preserves elevated endpoints and trims only nearby 3D duplicates above the four-point minimum');
 const a=moduleScript.indexOf('function openExtension(a, b, kind) {');
 const b=moduleScript.indexOf('function extendOpenTrack(kind',a);
 assert.ok(a>=0&&b>a,'the actual continuation helper must be available');
