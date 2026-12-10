@@ -2194,6 +2194,17 @@ try {
   assert.equal(guideScroll,true,'long warnings must remain reachable by scrolling the phone guide');
   await sheetPage.locator('#btnHideRideWarnings').tap();
   console.log('PASS expanded phone warnings scroll and leave the selected node clear');
+  for(const [width,height] of [[915,412],[932,430]]){
+    await sheetPage.setViewportSize({width,height});
+    const toggle=sheetPage.locator('#btnPanel');
+    assert.equal(await toggle.isVisible(),true,`touch Inspector toggle at ${width}x${height}`);
+    await toggle.tap();
+    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+    await toggle.tap();
+    assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+    await sheetPage.waitForFunction(()=>window.__testWorkspace().clear);
+  }
+  console.log('PASS touch Inspector folds and clears its node at 915x412 and 932x430');
   await sheetPage.setViewportSize({width:390,height:844});
   await sheetPage.locator('#selSegment').selectOption('booster');
   await sheetPage.locator('#btnSpeedColor').tap();
