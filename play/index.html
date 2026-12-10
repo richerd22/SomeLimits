@@ -3160,7 +3160,7 @@ function syncPanel() {
      Don't leave a previous coaster's height/bank/checkboxes active. */
   els.h.disabled = els.b.disabled = !n;
   els.segment.disabled = !n;
-  els.segment.value = n?.segment || 'auto';
+  els.segment.value = n?.segment || (n?.lift ? 'lift' : 'auto');
   els.station.disabled = !n || building;
   $('btnDel').disabled = !n;
   if (els.x) { els.x.disabled = !n; els.z.disabled = !n; }
@@ -3221,7 +3221,10 @@ els.segment.addEventListener('change', () => {
   if (!n) return;
   const override = segmentOverride(els.segment.value);
   if (override) n.segment = override;
-  else delete n.segment;
+  else {
+    delete n.segment;
+    if (n.lift) n.lift = false;
+  }
   buildTrack(); commit();
 });
 /* Exactly one station belongs to a finished coaster. The station
