@@ -322,19 +322,19 @@ try {
   const movedSave=(await libraryState()).find(entry=>entry.id===namedSave.id);
   assert.equal(movedSave.nodes[0].x,newX,'quick-save commits the pending coordinate before saving');
   await p.locator('#btnLibrary').click();
-  const card=p.locator('.libcard').filter({hasText:'Quick-save draft name'});
+  const card=p.locator('.libcard').filter({hasText:saved[0].name});
   await card.locator('[data-act="rename"]').click();
   const renameField=p.locator('.libcard .nm input');
-  await renameField.fill('Renamed library copy');
+  await renameField.fill('Quick-save draft name');
   await renameField.press('Control+s');
   const renamedSaves=await libraryState();
-  assert.equal(renamedSaves.find(entry=>entry.id===namedSave.id)?.name,'Renamed library copy',
-    'quick-save commits the pending inline library rename');
-  const quickSavedCurrent=renamedSaves.find(entry=>entry.name==='Quick-save draft name');
-  assert.notEqual(quickSavedCurrent?.id,namedSave.id);
-  assert.deepEqual(quickSavedCurrent?.nodes,movedSave.nodes,'inline rename must not erase the quick-save');
-  assert.deepEqual((await p.locator('.libcard .nm').allTextContents()).sort(),
-    [saved[0].name,'Quick-save draft name','Renamed library copy'].sort(),'open library reflects both writes');
+  assert.notDeepEqual(saved[0].nodes,movedSave.nodes,'exercise a same-name collision with different geometry');
+  assert.deepEqual(renamedSaves.find(entry=>entry.id===saved[0].id),{...saved[0],name:'Quick-save draft name'},
+    'Ctrl+S in an inline rename changes the name only');
+  assert.deepEqual(renamedSaves.find(entry=>entry.id===namedSave.id),movedSave,
+    'the card sharing the new name is not affected');
+  assert.deepEqual(await p.locator('.libcard .nm').allTextContents(),
+    ['Quick-save draft name','Quick-save draft name'],'open library shows both cards');
   await p.locator('#btnLibClose').click();
   await p.locator('#btnAdvanced').click();
   console.log('PASS quick-save commits pending name, coordinate and library rename edits without overwriting other saves');

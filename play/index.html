@@ -4417,8 +4417,8 @@ addEventListener('keydown', e => {
       e.preventDefault();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') {
         const rename = tag === 'input' && e.target.closest('.libcard')?.querySelector('[data-act="rename"][data-editing]');
-        if (rename) rename.click();
-        else e.target.blur();
+        if (rename) { rename.click(); return; }
+        e.target.blur();
       }
       saveToLibrary();
       if ($('libraryScreen').classList.contains('open')) renderLib();
