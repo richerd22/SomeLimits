@@ -1,5 +1,5 @@
 // Verify the reported ride insight corresponds to observed ride physics,
-// and the restart button starts with a clean G-force trace.
+// and each restart starts with clean lap state.
 // Run: npm install --no-save --no-package-lock three@0.160.0
 //      node tests/ride-insight-regression.mjs
 // This reads the exact game code, never a copied physics implementation.
@@ -100,19 +100,16 @@ assert.equal(typeof lapInsight(normal),'string');
 const resetStart=script.indexOf('function resetLapState() {');
 const resetEnd=script.indexOf('function startRide()',resetStart);
 assert.ok(resetStart>=0&&resetEnd>resetStart);
-const gHist=[{v:1.3,l:0.6},{v:-0.2,l:2.1}];
-const harness=new Function('createRide','track','gHist',
+const harness=new Function('createRide','track',
   'let ride={badOldState:true}; let lapShown=true;\n'+
   script.slice(resetStart,resetEnd)+
   '\nreturn {resetLapState, state:()=>({ride,lapShown})};'
-)(createRide,track,gHist);
+)(createRide,track);
 harness.resetLapState();
 const newState=harness.state();
 assert.equal(newState.lapShown,false);
 assert.equal(newState.ride.badOldState,undefined);
 assert.equal(newState.ride.assistSeconds,0);
-assert.equal(gHist.length,0,'G-force trace from last lap must be cleared');
-assert.ok(script.includes("$('btnRestart').addEventListener('click', resetLapState)"));
 assert.ok(script.includes("$('btnLapAgain').addEventListener('click', () => { $('lapScreen').classList.remove('open'); resetLapState();"));
 assert.ok(script.includes("$('lapInsight').textContent = lapInsight(ride)"));
-console.log('PASS: observed assist duration/location, honest flat crawl and slow sections, exact classic physics, fresh lap G-trace');
+console.log('PASS: observed assist duration/location, honest flat crawl and slow sections, exact classic physics, fresh lap state');

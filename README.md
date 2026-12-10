@@ -71,7 +71,8 @@ Round 41 adds precise **−T / +T** buttons beside the primary tangent control. 
   - TOP keeps the last point's height when drawing; SIDE sets the height where you click. Advanced opens FRONT (also sets height), 3D (ground clicks on a draft place points at 3 m), and precision controls.
   - Each dragged point stays where you leave it. Neighbouring control points and banking are never silently rewritten on release; the spline handles smooth track transitions between your points.
 - The build guide leads from placing the station to closing the circuit and riding. From a blank plot you can also add an editable Starter loop and undo it in one step.
-- Ride mode with POV, chase, and orbit cameras, a live G-force HUD, and a lap summary that explains when the simulator had to assist a slow section. The train starts from rest, the minimum-speed assist keeps flat circuits moving slowly, and chain lifts run at 7 m/s.
+- On a phone, the collapsible Inspector keeps the selected point in view above the sheet in portrait and landscape.
+- Rides start in clean POV with neutral track, no editor overlays, and a small speed, G-force and lap-time HUD. Exit returns to the same workspace. Keyboard riders can switch between POV, chase and orbit. The lap summary flags assisted sections; the train starts from rest and chain lifts run at 7 m/s.
 - Presets that are rideable as loaded, including a vertical loop you can pull apart to see how it is built.
 - A library in your browser (localStorage), plus JSON export/import even for unfinished drafts, a NoLimits 2-style CSV spline bridge both ways, and PNG screenshots. The guide's **Share** button copies a closed circuit as a link. Opening it gives you an editable, unsaved copy without changing your library or autosave on import. Blueprints are drawn only when their cards come into view, not stored as base64 ballast.
 

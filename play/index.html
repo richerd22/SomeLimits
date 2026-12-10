@@ -34,7 +34,6 @@
   button.warn:hover{border-color:#ff7a7a;color:#ff7a7a}
   button:disabled{opacity:.35;cursor:default}
   button:disabled:hover{border-color:#33445a;color:#dfe6ee}
-  .hudbtn{font-size:11px;padding:2px 6px}
   input[type=text],input[type=number]{background:#0d1219;color:#dfe6ee;border:1px solid #33445a;border-radius:3px;padding:5px 7px;font:inherit;font-size:12px;width:100%;box-sizing:border-box}
   #nodePositionFields{display:flex;gap:8px;margin-top:4px}
   #nodePositionFields label{flex:1;min-width:0;margin-top:4px}
@@ -50,10 +49,14 @@
   .chk input{accent-color:#C6FF00}
   #ui{top:12px;left:12px;width:252px;max-height:calc(100% - 24px);overflow-y:auto;backdrop-filter:none}
   #ui h1{font-size:15px;margin:0 0 2px;color:#C6FF00;letter-spacing:.5px}
-  #hud{bottom:12px;left:12px;font-size:13px;min-width:220px}
-  #ggraph{bottom:12px;right:12px}
-  #hud b{color:#C6FF00}
-  #hud .big{font-size:22px}
+  #hud{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+    display:flex;align-items:center;gap:clamp(10px,4vw,24px);max-width:calc(100% - 16px);
+    box-sizing:border-box;padding:6px 8px 6px 14px;border-radius:12px;background:rgba(12,15,19,.88);
+    white-space:nowrap;font-size:11px;color:#b7c6d5}
+  #hud[hidden],body.riding :is(#ui,#hint,#mode,#editorDock,#linkedPane,#hLabel,#toast,#titleScreen,#libraryScreen,#manualScreen){display:none!important}
+  #hud b{display:block;color:#f0f4f8;font-size:16px}
+  #hud .speed b{color:#C6FF00;font-size:20px}
+  #btnExitRide{min-width:62px;min-height:44px;margin:0;border-radius:7px}
   #mode{top:12px;right:12px;font-size:12px;color:#8fa3b8}
   #mode b{color:#C6FF00}
   #hint{top:12px;left:300px;right:120px;max-width:560px;margin:auto;
@@ -98,7 +101,6 @@
   .statgrid b{color:#C6FF00;font-size:16px;display:block}
   @media (max-width:760px){
     #ui{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:46%}
-    #hud{bottom:auto;top:52px;left:8px}
     #mode{top:8px;right:8px}
     .card{padding:16px}
     #hint{left:8px;right:8px;top:52px;box-sizing:border-box}
@@ -106,16 +108,22 @@
            white-space:normal;overflow-wrap:break-word}
   }
   #btnPanel{display:none}
-  @media (max-width:760px) and (orientation:portrait){
-    #btnPanel{display:inline-block}
-    #ui.slim{right:auto;width:120px;max-height:none;overflow:hidden}
-    #ui:not(.slim) ~ #editorDock,#ui:not(.slim) ~ #linkedPane{visibility:hidden}
-    #ui.slim>*:not(h1):not(.mainrow){display:none}
-    #ui.slim .mainrow #btnLibrary,#ui.slim .mainrow #btnManual,#ui.slim .mainrow #btnEdit{display:none}
-    #ui.slim .mainrow button{padding:8px 9px}
-    #ui:not(.slim) .mainrow{position:sticky;top:-10px;background:#10161f;z-index:1;padding:4px 0}
-    #ui:not(.slim) .mainrow button{padding-inline:8px}
-    #ui:not(.slim) ~ #hLabel{visibility:hidden}
+  .phone-sheet{--phone-sheet-height:54%;--phone-sheet-inset:max(8px,env(safe-area-inset-bottom));--phone-guide-top:52px}
+  .phone-sheet #btnPanel{display:inline-block}
+  .phone-sheet #ui{box-sizing:border-box;left:8px;right:8px;top:auto;bottom:var(--phone-sheet-inset);width:auto;max-height:var(--phone-sheet-height);border-radius:14px;padding:0 12px 12px;overscroll-behavior:contain;scroll-padding-top:60px}
+  .phone-sheet #ui:not(.slim) ~ #hint{box-sizing:border-box;top:var(--phone-guide-top);max-height:calc(100% - var(--phone-sheet-height) - var(--phone-sheet-inset) - var(--phone-guide-top) - 80px);overflow:auto;overscroll-behavior:contain}
+  .phone-sheet #ui:not(.slim) ~ #hint #rideWarningList{max-height:none;overflow:visible}
+  .phone-sheet #ui.slim{right:auto;width:140px;max-height:none;overflow:hidden;padding:8px 12px}
+  .phone-sheet #ui:not(.slim) ~ :is(#editorDock,#linkedPane){visibility:hidden}
+  .phone-sheet #ui.slim>*:not(h1):not(.mainrow){display:none}
+  .phone-sheet #ui.slim .mainrow :is(#btnLibrary,#btnManual,#btnEdit){display:none}
+  .phone-sheet #ui.slim .mainrow button{padding:8px 9px}
+  .phone-sheet #ui:not(.slim) .mainrow{position:sticky;top:0;background:#10161f;z-index:1;padding:4px 0;border-bottom:1px solid #26303c}
+  .phone-sheet #ui:not(.slim) .mainrow button{padding-inline:8px}
+  .phone-sheet #ui:not(.slim) #btnPanel{margin-left:auto}
+  @media (orientation:landscape){
+    .phone-sheet{--phone-sheet-height:47%;--phone-guide-top:12px}
+    .phone-sheet #ui :is(button,select,input[type=number]){min-height:42px}
   }
   /* thumbs are not cursors (round 12): on a coarse pointer every
      control grows to a size a thumb can land on, and the page
@@ -126,7 +134,6 @@
     body,button,input,select,textarea{touch-action:manipulation}
     button{padding:10px 12px;min-height:42px;font-size:13px}
     .bigbtn{padding:14px 12px;min-height:48px}
-    .hudbtn{padding:9px 10px;font-size:12px}
     .libcard button{padding:8px 10px}
     input[type=text],input[type=number],select{min-height:42px;box-sizing:border-box;font-size:16px}
     input[type=text]{padding:10px 8px}
@@ -317,6 +324,7 @@
     <input type="file" id="fileImp" accept=".json,.csv" style="display:none">
     <button id="btnExportCsv">nl2 csv</button>
     <button id="btnPng">png</button>
+    <button id="btnMute" type="button">sound: on</button>
   </div>
   <div class="sub" id="saveMsg" style="margin-top:6px"></div>
   <hr>
@@ -328,17 +336,11 @@
   </div>
 </div>
 
-<div id="hud" class="panel" style="display:none">
-  <div class="big"><b id="hudSpeed">0</b> km/h</div>
-  <div>height <b id="hudH">0</b> m &nbsp; g-force <b id="hudG">1.0</b></div>
-  <div>lap <b id="hudLap">0:00</b> &nbsp; max <b id="hudMax">0</b> km/h</div>
-  <div id="hudLift" style="display:none;color:#C6FF00">on the lift chain</div>
-  <div><button id="btnView" class="hudbtn">view: <b id="hudView">POV</b> (C)</button> <button id="btnRestart" class="hudbtn">restart lap</button> <button id="btnExitRide" class="hudbtn">exit (ESC)</button> <button id="btnMute" class="hudbtn">sound: on</button></div>
-</div>
-
-<div id="ggraph" class="panel" style="display:none">
-  <div class="sub" style="margin-bottom:4px">G-FORCE&nbsp; <span style="color:#C6FF00">- vertical</span>&nbsp; <span style="color:#ff9a3c">- lateral</span></div>
-  <canvas id="ggraphCv" width="248" height="104"></canvas>
+<div id="hud" class="panel" role="group" aria-label="Ride instruments" hidden>
+  <div class="speed"><b id="hudSpeed">0</b> km/h</div>
+  <div><b id="hudG">1.0</b> G-force</div>
+  <div><b id="hudLap">0:00</b> Lap time</div>
+  <button id="btnExitRide" type="button" aria-label="Exit ride">Exit</button>
 </div>
 <div id="mode" class="panel">mode: <b id="modeTxt">EDIT</b></div>
 <div id="editorDock" aria-label="Coaster editor views and build actions">
@@ -532,8 +534,9 @@
     </ul>
     <h3>riding</h3>
     <ul>
-      <li><b>C</b> cycles camera: POV, chase, orbit. <b>ESC</b> gets out. the HUD shows speed, height, live g.</li>
-      <li>sound is generated, not recorded: chain clack on the lift, wind that follows your speed. the HUD's sound button shuts it up.</li>
+      <li>on a phone, open <b>Inspector</b> at the bottom. It keeps your selected point above the sheet, even when you rotate the screen. Fold it to bring back the drawing controls.</li>
+      <li>the ride starts in clean <b>POV</b>: no editor panels, markers, or track colors. The HUD shows speed, live G and lap time. <b>Exit</b> (or <b>Esc</b>) takes you straight back to your editing view.</li>
+      <li>on a keyboard, <b>C</b> cycles POV, chase and orbit; <b>R</b> restarts the lap. Set ride sound from the editor before you board.</li>
       <li>at the end of the lap you get the numbers: time, max speed, max/min g, airtime.</li>
     </ul>
     <h3>saving + sharing</h3>
@@ -1319,7 +1322,7 @@ perspectiveCamera.position.set(60, 55, 85);
 const orthoCamera = new THREE.OrthographicCamera(-80, 80, 80, -80, 0.1, 1000);
 let camera = perspectiveCamera;
 let editorView = '3d'; // separate drawing projection, never part of save/physics
-let preRideEditorView = null;
+const rideCamera = perspectiveCamera.clone();
 const ADVANCED_KEY = 'somelimits-advanced-editor-v1';
 let advancedEditor = false;
 try { advancedEditor = localStorage.getItem(ADVANCED_KEY) === '1'; } catch {}
@@ -2042,13 +2045,13 @@ function renderSpeedColors() {
   $('speedLegend').hidden = !show;
   $('speedLegendMax').textContent = show ? warningResult.maxKmh + ' km/h' : '';
   $('speedUnavailable').hidden = !speedColorsEnabled || !warningResult || show || building;
-  const onPaper = show && (editorView === 'top' || editorView === 'side');
+  const onPaper = mode === 'edit' && show && (editorView === 'top' || editorView === 'side');
   if (onPaper && !speedRibbon && trackGroup) {
     speedRibbon = buildSegmentRibbon(track.samples, editorView, previewSpeedColor);
     trackGroup.add(speedRibbon);
   }
   if (speedRibbon) speedRibbon.visible = onPaper;
-  if (segmentRibbon) segmentRibbon.visible = !onPaper;
+  if (segmentRibbon) segmentRibbon.visible = mode === 'edit' && !onPaper;
 }
 function warningColor(sample, i) {
   return warningResult?.bySpan.has(warningResult.spans[i]) ? WARNING_COLOR : null;
@@ -2133,8 +2136,10 @@ function buildTrack() {
     segmentRibbon = buildSegmentRibbon(samples, editorView);
     trackGroup.add(segmentRibbon);
   }
-  else if (samples.some(s => s.boost))
-    trackGroup.add(buildSegmentRibbon(samples, editorView, s => s.boost && segmentColor(s)));
+  else if (samples.some(s => s.boost)) {
+    segmentRibbon = buildSegmentRibbon(samples, editorView, s => s.boost && segmentColor(s));
+    trackGroup.add(segmentRibbon);
+  }
 
   const railMat = new THREE.MeshStandardMaterial({color: 0x9fb4c8, roughness: 0.35, metalness: 0.7, side: THREE.DoubleSide});
   const tieMat = new THREE.MeshStandardMaterial({color: 0x3a2e22, roughness: 1});
@@ -3086,9 +3091,11 @@ function blueprint(nodesForThumb, w = 264, h = 176) {
 
 /* ---------------- ride control ---------------- */
 const $ = id => document.getElementById(id);
-const hud = {speed: $('hudSpeed'), h: $('hudH'), g: $('hudG'), view: $('hudView'), lap: $('hudLap'), max: $('hudMax')};
+const hud = {speed: $('hudSpeed'), g: $('hudG'), lap: $('hudLap')};
 let ride = null;
 let lapShown = false;   // finishLap populates the lap screen once per lap, not every frame after
+let preRideFocus;
+const rideOverview = new THREE.Vector3();
 
 let toastTimer = null;
 function toast(msg, ms = 2600) {
@@ -3102,30 +3109,23 @@ function fmtTime(sec) {
   return m + ':' + s.toFixed(1).padStart(4, '0');
 }
 
-/* Every new/restarted lap deserves fresh train stats AND a fresh
-   graph; restarting from the HUD used to keep the previous trace. */
 function resetLapState() {
   ride = createRide(track);
   lapShown = false;
-  gHist.length = 0;
 }
 function startRide() {
   if (building) { toast('no circuit, no ride - bring the track home to the station first.'); return; }
-  if (mode === 'edit') preRideEditorView = editorView;
-  if (editorView !== '3d') setEditorView('3d'); // POV/chase always use perspective
-  buildTrack();
+  if (activePtr !== null) abortInterruptedInput();
+  preRideFocus = document.activeElement;
+  viewMode = 'pov';
+  rideOverview.copy(sampleAt(track, track.stationS).pos).add(new THREE.Vector3(55, 42, 65));
   ensureAudio();   // born here, inside a user gesture, per browser rules
   resetLapState();
   setMode('ride');
-  toast(COARSE ? 'off you go. tap view to change camera, exit bails.' : 'off you go. C changes camera, ESC bails.');
+  $('btnExitRide').focus({preventScroll:true});
 }
-/* the camera cycle, shared by the C key and the view button -
-   the readout used to be a label with a keyboard hint taped to
-   it, which on a touchscreen is a camera you cannot change
-   (round-12 audit). now the readout IS the control. */
 function cycleView() {
   viewMode = viewMode === 'pov' ? 'chase' : viewMode === 'chase' ? 'orbit' : 'pov';
-  hud.view.textContent = viewMode.toUpperCase();
 }
 function finishLap() {
   const st = trackStats(nodes, track);
@@ -3154,89 +3154,51 @@ function poseRide(dt) {
   if (viewMode === 'pov') {
     // front-row seat: just past the car nose (the car is 4.6 long,
     // centered on the track point) so the view is track, not train
-    camera.position.copy(sm.pos).addScaledVector(sm.up, 1.25).addScaledVector(sm.tan, 2.6);
-    camera.up.copy(sm.up);
-    camera.lookAt(aheadSm.pos.clone().addScaledVector(aheadSm.up, 1.1));
+    rideCamera.position.copy(sm.pos).addScaledVector(sm.up, 1.25).addScaledVector(sm.tan, 2.6);
+    rideCamera.up.copy(sm.up);
+    rideCamera.lookAt(aheadSm.pos.clone().addScaledVector(aheadSm.up, 1.1));
   } else if (viewMode === 'chase') {
     const back = sampleAt(track, ride.s - 9);
-    camera.position.copy(back.pos).addScaledVector(back.up, 3.4);
-    camera.up.set(0, 1, 0);
-    camera.lookAt(sm.pos);
+    rideCamera.position.copy(back.pos).addScaledVector(back.up, 3.4);
+    rideCamera.up.set(0, 1, 0);
+    rideCamera.lookAt(sm.pos);
   } else {
-    camera.up.set(0, 1, 0);
-    controls.target.copy(sm.pos);
-    controls.update();
+    rideCamera.position.copy(rideOverview);
+    rideCamera.up.set(0, 1, 0);
+    rideCamera.lookAt(sm.pos);
   }
   hud.speed.textContent = Math.round(ride.v * 3.6);
-  hud.h.textContent = sm.pos.y.toFixed(1);
   hud.g.textContent = ride.gSmooth.toFixed(1);
   hud.lap.textContent = fmtTime(ride.time);
-  hud.max.textContent = Math.round(ride.maxV * 3.6);
-  /* ROUND 18 (Grain): say when the chain is doing the work, and how
-     fast - the lift should read as a machine hauling you, not as the
-     game going slow. Chain speed is LIFT_SPEED (25 km/h since R17). */
-  const liftEl = $('hudLift');
-  if (liftEl) {
-    if (sm.lift && ride.v > 0.5) { liftEl.style.display = 'block'; liftEl.textContent = 'on the lift chain - ' + Math.round(ride.v * 3.6) + ' km/h, climbing to ' + sm.pos.y.toFixed(0) + ' m'; }
-    else liftEl.style.display = 'none';
-  }
-  gHist.push({v: ride.gVert, l: ride.gLat});
-  if (gHist.length > 2400) gHist.splice(0, 600);
-  drawGraph();
   if (ride.finished && !lapShown) { lapShown = true; finishLap(); }
 }
 
-/* the signature instrument: a live G trace, vertical + lateral,
-   scrolling as you ride. it just exists in ride mode - no setup,
-   nothing to configure, exactly like the graph in NL. */
-const gHist = [];
-function drawGraph() {
-  const cv = $('ggraphCv'); if (!cv) return;
-  const ctx = cv.getContext('2d');
-  const W = cv.width, H = cv.height;
-  ctx.clearRect(0, 0, W, H);
-  const gTop = 5, gBot = -2, yOf = g => H - (g - gBot) / (gTop - gBot) * H;
-  ctx.strokeStyle = 'rgba(143,163,184,.25)'; ctx.lineWidth = 1;
-  ctx.fillStyle = 'rgba(143,163,184,.85)'; ctx.font = '9px ui-monospace, monospace';
-  for (const g of [-1, 0, 1, 2, 3, 4]) {
-    const y = Math.round(yOf(g)) + 0.5;
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-    ctx.fillText(g + 'g', 2, y - 2);
-  }
-  const trace = (key, color) => {
-    ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.beginPath();
-    const n = gHist.length, win = 480, x0 = Math.max(0, n - win);
-    for (let i = x0; i < n; i++) {
-      const x = (i - x0) / win * W, y = yOf(gHist[i][key]);
-      i === x0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-  };
-  trace('l', '#ff9a3c');
-  trace('v', '#C6FF00');
-  ctx.lineWidth = 1;
-}
-
 function setMode(m) {
+  const returning = mode === 'ride' && m === 'edit';
   mode = m;
   $('modeTxt').textContent = m.toUpperCase();
-  $('hud').style.display = m === 'ride' ? 'block' : 'none';
-  $('ggraph').style.display = m === 'ride' ? 'block' : 'none';
+  document.body.classList.toggle('riding', m === 'ride');
+  $('hud').hidden = m !== 'ride';
   $('hint').style.display = m === 'edit' ? '' : 'none';
   $('editorDock').style.display = m === 'edit' ? 'block' : 'none';
   if (handleGroup) handleGroup.visible = m === 'edit';
   if (warningRibbon) warningRibbon.visible = m === 'edit';
+  if (returning || m === 'ride') renderSpeedColors();
   controls.enabled = m === 'edit';
   trainGroup.visible = m === 'ride';
-  if (m === 'edit') { ride = null; camera.up.set(0, 1, 0); silenceRideAudio(); }
+  if (m === 'edit') {
+    ride = null;
+    $('lapScreen').classList.remove('open');
+    silenceRideAudio();
+  }
   $('buildTools').style.display = m === 'edit' && building ? 'block' : 'none';
   $('sectionOptions').style.display = m === 'edit' && building ? 'block' : 'none';
   updateDraftingVisibility();
   linkedPane?.syncMode();
-  if (m === 'edit' && preRideEditorView !== null) {
-    const view = preRideEditorView;
-    preRideEditorView = null;
-    setEditorView(view);
+  if (returning) {
+    const focus = preRideFocus?.getClientRects().length ? preRideFocus : $('btnRide');
+    focus.focus({preventScroll:true});
+    preRideFocus = null;
   }
 }
 $('btnRide').addEventListener('click', startRide);
@@ -3277,30 +3239,17 @@ $('btnSpeedColor').addEventListener('click', () => {
   renderSpeedColors();
   linkedPane?.refresh();
 });
-$('btnView').addEventListener('click', () => { if (mode === 'ride') cycleView(); });
 $('btnEdit').addEventListener('click', () => setMode('edit'));
-$('btnRestart').addEventListener('click', resetLapState);
 $('btnExitRide').addEventListener('click', () => setMode('edit'));
 $('btnLapAgain').addEventListener('click', () => { $('lapScreen').classList.remove('open'); resetLapState(); setMode('ride'); });
 $('btnLapEdit').addEventListener('click', () => { $('lapScreen').classList.remove('open'); setMode('edit'); });
 
-/* the portrait fold (round 13): in portrait the docked panel
-   sits across the lower half of the plot, and ground that
-   projects behind it cannot be tapped - the round-12 audit
-   logged it as a layout problem, and this is the layout fix.
-   the panel starts folded to its header strip; the toggle in
-   the strip opens the whole panel and folds it back. it is
-   panel chrome, not a mode - the strip is the same panel,
-   folded. the media query is the same string the CSS keys
-   off, and outside it the fold class is stripped and the
-   toggle never renders, so desktop and landscape layouts
-   are exactly what they were. the fold choice survives a
-   rotation: fold state is the user's, orientation is the
-   phone's. */
-const portraitDock = typeof matchMedia !== 'undefined' ? matchMedia('(max-width: 760px) and (orientation: portrait)') : null;
+const phoneSheet = typeof matchMedia !== 'undefined' ? matchMedia(
+  '(any-pointer: coarse) and (max-width: 500px), (any-pointer: coarse) and (max-height: 500px)') : null;
 let panelOpen = false;
 function applyPanelFold() {
-  const fold = !!portraitDock && portraitDock.matches && !panelOpen;
+  document.body.classList.toggle('phone-sheet', !!phoneSheet?.matches);
+  const fold = !!phoneSheet && phoneSheet.matches && !panelOpen;
   $('ui').classList.toggle('slim', fold);
   $('btnPanel').textContent = panelOpen ? 'Inspector −' : 'Inspector +';
   $('btnPanel').setAttribute('aria-expanded', String(!fold));
@@ -3310,11 +3259,43 @@ $('btnPanel').addEventListener('click', () => {
   applyPanelFold();
   $('ui').scrollTop = panelOpen ? $('nodeInspector').offsetTop - $('btnPanel').parentElement.offsetHeight - 12 : 0;
 });
-if (portraitDock) {
-  if (portraitDock.addEventListener) portraitDock.addEventListener('change', applyPanelFold);
-  else if (portraitDock.addListener) portraitDock.addListener(applyPanelFold);
+if (phoneSheet) {
+  if (phoneSheet.addEventListener) phoneSheet.addEventListener('change', applyPanelFold);
+  else if (phoneSheet.addListener) phoneSheet.addListener(applyPanelFold);
 }
 applyPanelFold();
+
+const sheetPoint = new THREE.Vector3();
+const sheetShift = new THREE.Vector3();
+function keepNodeAboveSheet() {
+  if (!phoneSheet?.matches || !panelOpen) return;
+  if (dragging >= 0 || heightDrag >= 0 || banking >= 0 || gripBank >= 0) return;
+  const node = nodes[selected];
+  if (!node) return;
+  const sheet = $('ui').getBoundingClientRect();
+  if (!sheet.height) return;
+  const hint = $('hint').getBoundingClientRect();
+  const bottom = sheet.top - 28;
+  const top = Math.max(28, hint.bottom + 24);
+  if (top > bottom) return;
+  camera.updateMatrixWorld();
+  sheetPoint.set(node.x, node.h, node.z).project(camera);
+  const x = (sheetPoint.x + 1) * innerWidth / 2;
+  const y = (1 - sheetPoint.y) * innerHeight / 2;
+  if (sheetPoint.z < -1 || sheetPoint.z > 1) {
+    focusSelectedNode();
+    camera.updateMatrixWorld();
+    sheetPoint.set(node.x, node.h, node.z).project(camera);
+    sheetShift.set(sheetPoint.x, 1 - (top + bottom) / innerHeight, sheetPoint.z);
+  } else {
+    if (x >= 28 && x <= innerWidth - 28 && y >= top && y <= bottom) return;
+    sheetShift.set(0, 1 - (top + bottom) / innerHeight, sheetPoint.z);
+  }
+  sheetShift.unproject(camera).sub(sheetPoint.unproject(camera));
+  camera.position.sub(sheetShift);
+  controls.target.sub(sheetShift);
+  camera.updateMatrixWorld();
+}
 
 /* ---------------- sound: generated, minimal ----------------
    chain clack on the lift, wind that follows speed. WebAudio,
@@ -4812,6 +4793,15 @@ $('btnStartRide').addEventListener('click', () => { $('titleScreen').classList.r
 $('btnManual').addEventListener('click', () => $('manualScreen').classList.add('open'));
 $('btnManualClose').addEventListener('click', () => $('manualScreen').classList.remove('open'));
 addEventListener('keydown', e => {
+  if (mode === 'ride') {
+    if (e.key === 'Escape') setMode('edit');
+    if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key.toLowerCase() === 'c') cycleView();
+      if (e.key.toLowerCase() === 'r') $('btnLapAgain').click();
+      if (e.key.toLowerCase() === 'e') setMode('edit');
+    }
+    return;
+  }
   const tag = (e.target.tagName || '').toLowerCase();
   const textEntry = tag === 'textarea' ||
     (tag === 'input' && (e.target.type === 'text' || e.target.type === 'number'));
@@ -4839,10 +4829,8 @@ addEventListener('keydown', e => {
   if (tag === 'select') return;
   if (tag === 'input' || tag === 'textarea') { if (e.key === 'Escape') e.target.blur(); return; }
   if (e.key === 'Escape') {
-    if (mode === 'ride') setMode('edit');
     document.querySelectorAll('.overlay.open').forEach(o => { if (o.id !== 'titleScreen') o.classList.remove('open'); });
   }
-  if (mode === 'ride' && (e.key === 'c' || e.key === 'C')) cycleView();
   if (mode === 'edit') {
     if (e.key === 'r' || e.key === 'R') startRide();
     if (e.key === 'f' || e.key === 'F') frameTrack();
@@ -4869,7 +4857,7 @@ addEventListener('keydown', e => {
     if (e.key === 'Delete' || e.key === 'Backspace') deleteNode();
     if (e.key === 'l' || e.key === 'L') { renderLib(); $('libraryScreen').classList.add('open'); }
     if (e.key === 'h' || e.key === 'H') $('manualScreen').classList.add('open');
-  } else if (e.key === 'e' || e.key === 'E') setMode('edit');
+  }
 });
 
 /* ---------------- linked 2D/3D drafting panel ----------------
@@ -5137,6 +5125,10 @@ const _hv = new THREE.Vector3();
 function loop() {
   requestAnimationFrame(loop);
   const dt = Math.min(clock.getDelta(), 0.05);
+  if (mode === 'edit' && phoneSheet?.matches && panelOpen) {
+    controls.update();
+    keepNodeAboveSheet();
+  }
   if (snapRing.visible) {
     /* the ring breathes; when the cursor's ground point is inside
        it, it stops breathing and just glows - click means home. */
@@ -5177,7 +5169,7 @@ function loop() {
   } else hl.style.display = 'none';
   if (mode === 'ride' && ride) poseRide(dt);
   else {
-    controls.update();
+    if (!(phoneSheet?.matches && panelOpen)) controls.update();
     refreshTouchBankGizmo();
     const z = editorView === '3d' ? '3D' : orthoCamera.zoom.toFixed(1) + 'x';
     if (z !== lastZoomReadout) {
@@ -5186,12 +5178,14 @@ function loop() {
     }
   }
   cloudGroup.rotation.y = performance.now() * 0.0000012;
-  renderer.render(scene, camera);
+  renderer.render(scene, mode === 'ride' ? rideCamera : camera);
 }
 loop();
 addEventListener('resize', () => {
   perspectiveCamera.aspect = innerWidth / innerHeight;
   perspectiveCamera.updateProjectionMatrix();
+  rideCamera.aspect = perspectiveCamera.aspect;
+  rideCamera.updateProjectionMatrix();
   if (editorView !== '3d') {
     const halfHeight = (orthoCamera.top - orthoCamera.bottom) / 2;
     orthoCamera.left = -halfHeight * innerWidth / innerHeight;

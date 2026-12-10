@@ -122,8 +122,9 @@ Press RIDE IT or R.
 - The train starts from rest at the station.
 - Climbing lift segments hold chain speed. On unpowered track, gravity, drag and friction govern speed, with a minimum-speed assist to prevent stalls.
 - The brake run in the final approach to the station slows the train to a stop at the station. That ends the lap. No button mash, no missed stop.
-- HUD shows speed in km/h, height, and live G-force.
-- Cameras: POV, chase, orbit. Press C to cycle. Esc to exit.
+- The ride starts in POV with neutral rails and ties. Editor controls, handles, warnings and color previews are hidden. The HUD shows speed, live G-force and lap time.
+- Tap **Exit** (or press Esc) to return to the same editing view. On a keyboard, **C** cycles POV, chase and orbit, and **R** restarts the lap. Ride sound can be set in the editor.
+- On a phone, the **Inspector** opens from the bottom and keeps the selected point visible above it in portrait and landscape. Fold it to bring back the drawing controls.
 
 At the end of the lap you get a summary:
 
@@ -134,8 +135,6 @@ At the end of the lap you get a summary:
 - airtime seconds - time spent under 0.5 G, the floaty bit
 
 Below the stats, one note explains what the simulator **actually did**. If it had to invoke its built-in minimum-speed assist on a slow uphill section, the note tells you roughly where and suggests lowering the next hill or using an 8 m+ climb for a chain. If it completed unassisted but got slow, it points that out instead. These are simplified game physics, **not** a real-world safety check.
-
-**Restart Lap** and **Ride Again** both clear the previous G-force trace; the graph always belongs to the current lap.
 
 Then: Ride Again, or Back to Edit to return to the drafting view you were using.
 
