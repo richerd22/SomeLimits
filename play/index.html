@@ -3267,6 +3267,7 @@ const sheetPoint = new THREE.Vector3();
 const sheetShift = new THREE.Vector3();
 function keepNodeAboveSheet() {
   if (!phoneSheet?.matches || !panelOpen) return;
+  if (dragging >= 0 || heightDrag >= 0 || banking >= 0 || gripBank >= 0) return;
   const node = nodes[selected];
   if (!node) return;
   const sheet = $('ui').getBoundingClientRect();

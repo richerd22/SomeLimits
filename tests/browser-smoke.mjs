@@ -108,6 +108,7 @@ async function accelerateLaps(page){
             document.elementFromPoint(x, y) === renderer.domElement
         };
       };
+      window.__testSheetDrag = () => ({dragging, camera: camera.position.toArray()});
       window.__slBooted = true;`).replace(update,`if (mode === 'ride' && ride) {
       if (window.__testFastLap) {
         for (let i = 0; i < 1199 && !ride.finished; i++) stepRide(track, ride, 1 / 60);
@@ -2147,6 +2148,22 @@ try {
   await sheetPage.locator('#btnStarterLoop').tap();
   await sheetPage.locator('[data-editor-view="side"]').tap();
   await sheetPage.locator('#btnPanel').tap();
+  const sheetNode=()=>sheetPage.evaluate(()=>window.__testWorkspace());
+  await sheetPage.waitForFunction(()=>window.__testWorkspace().clear);
+  const start=await sheetNode();
+  const cameraBefore=await sheetPage.evaluate(()=>window.__testSheetDrag().camera);
+  await sheetPage.mouse.move(start.x,start.y);
+  await sheetPage.mouse.down();
+  assert.equal(await sheetPage.evaluate(()=>window.__testSheetDrag().dragging),start.selected);
+  await sheetPage.mouse.move(start.x,45);
+  await sheetPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.deepEqual(await sheetPage.evaluate(()=>window.__testSheetDrag().camera),cameraBefore,
+    'the sheet must not move the raycasting camera until the drag releases');
+  await sheetPage.mouse.move(start.x,44);
+  await sheetPage.mouse.up();
+  await sheetPage.waitForFunction(()=>window.__testWorkspace().clear);
+  await sheetPage.locator('#btnUndo').tap();
+  console.log('PASS phone Inspector defers camera panning until the node drag releases');
   for(const [width,height] of [[390,844],[360,740],[844,390]]){
     await sheetPage.setViewportSize({width,height});
     assert.equal(await sheetPage.locator('#btnPanel').getAttribute('aria-expanded'),'true');
