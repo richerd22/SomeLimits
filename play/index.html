@@ -2928,7 +2928,7 @@ function setMode(m) {
   if (handleGroup) handleGroup.visible = m === 'edit';
   controls.enabled = m === 'edit';
   trainGroup.visible = m === 'ride';
-  if (m === 'edit') { ride = null; camera.up.set(0, 1, 0); if (AC && windGain) windGain.gain.setTargetAtTime(0, AC.currentTime, 0.08); }
+  if (m === 'edit') { ride = null; camera.up.set(0, 1, 0); silenceRideAudio(); }
   $('buildTools').style.display = m === 'edit' && building ? 'block' : 'none';
   $('sectionOptions').style.display = m === 'edit' && building ? 'block' : 'none';
   updateDraftingVisibility();
@@ -3022,6 +3022,11 @@ function clack(vol = 0.22) {
   g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
   src.connect(f); f.connect(g); g.connect(AC.destination);
   src.start(t, Math.random() * 1.2, 0.09);
+}
+function silenceRideAudio() {
+  if (!AC) return;
+  for (const channel of [windGain, brakeGain])
+    channel?.gain.setTargetAtTime(0, AC.currentTime, 0.08);
 }
 function poseAudio(dt) {
   if (!AC || !ride) return;
