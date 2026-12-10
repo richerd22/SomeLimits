@@ -117,7 +117,8 @@ export function moveAlongTangent(view, node, tangent, distance, snap = 0) {
 }
 
 export function createLinkedDrafter({
-  element,canvas,getState,onSelect,onMove,onCommit,onRestore,onPlace,onClose,segmentColor=()=>'#82b8d4'
+  element,canvas,getState,onSelect,onMove,onCommit,onRestore,onPlace,onClose,
+  segmentColor=()=>'#82b8d4', warningColor=()=>null
 }) {
   const ctx=canvas.getContext('2d',{alpha:false});
   if (!ctx) return {refresh(){},resetFraming(){},syncMode(){},setVisible(){},getView(){return 'top';}};
@@ -219,6 +220,13 @@ export function createLinkedDrafter({
     const map=n=>planeToCanvas(vp,planePoint(view,n),w,h);
     if(s.track?.samples?.length){
       const {samples}=s.track;
+      ctx.lineWidth=5;
+      for(let i=1;i<samples.length;i++){
+        const warning=warningColor(samples[i-1],i-1);
+        if(!warning)continue;
+        const a=map(samples[i-1].pos), b=map(samples[i].pos);
+        ctx.strokeStyle=warning;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+      }
       ctx.lineWidth=2.25;
       let previous=map(samples[0].pos), color=null;
       for(let i=1;i<samples.length;i++){

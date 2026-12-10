@@ -106,6 +106,10 @@ const explicit=automatic.map((node,i)=>i===0?{...node,segment:'normal'}:node);
 const explicitSplit=refineNodeOnSpline(explicit,0,false,autoSpline);
 assert.equal(explicitSplit.add.segment,'normal');
 assert.equal(explicitSplit.originalLift,false);
+const boosted=explicit.map((node,i)=>i===0?{...node,segment:'booster',boosterKmh:38}:node);
+const boostSplit=refineNodeOnSpline(boosted,0,false,autoSpline);
+assert.equal(boostSplit.add.segment,'booster');
+assert.equal(boostSplit.add.boosterKmh,38);
 for (const token of [
   'const DRAFT_CURVE_STEPS = 24;',
   "new Float32Array((DRAFT_CURVE_STEPS + 1) * 3)",

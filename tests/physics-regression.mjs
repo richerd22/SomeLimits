@@ -9,8 +9,8 @@ import * as THREE from 'three';
 const html = readFileSync(new URL('../play/index.html', import.meta.url), 'utf8');
 const coreSource = html.match(/\/\* === CORE START === \*\/([\s\S]*?)\/\* === CORE END === \*\//)?.[1];
 assert.ok(coreSource, 'game core markers missing');
-const { PRESETS, computeTrack, sampleAt, createRide, stepRide, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft } =
-  new Function('THREE', coreSource + '\nreturn {PRESETS, computeTrack, sampleAt, createRide, stepRide, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft};')(THREE);
+const { PRESETS, computeTrack, sampleAt, createRide, stepRide, analyzeRide, smoothLocalNodes, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft } =
+  new Function('THREE', coreSource + '\nreturn {PRESETS, computeTrack, sampleAt, createRide, stepRide, analyzeRide, smoothLocalNodes, encodeCoaster, decodeCoaster, serializeCoaster, serializeDraft};')(THREE);
 
 // Exact point layout from the Nov 2026 playtest share link, including the 47.5m climb.
 const userNodes = [
@@ -98,6 +98,88 @@ assert.deepEqual(decodeCoaster(encoded).nodes, userNodes.map(n =>
 assert.equal(serializeCoaster('playtest',userNodes.map(n=>({...n,segment:'auto'}))),
   serializeCoaster('playtest',userNodes),'Auto keeps the existing save bytes');
 const typed = (nodes, i, segment) => nodes.map((n,j) => j===i ? {...n,segment} : n);
+const boostFlat = kmh => flatNodes.map(n=>({...n,segment:'booster',boosterKmh:kmh}));
+const defaultBoost = lap(boostFlat(undefined));
+const fasterBoost = lap(boostFlat(36));
+assert.equal(defaultBoost.maxKmh,25,'Booster defaults to 25 km/h on flat track');
+assert.equal(fasterBoost.maxKmh,36,'Booster honors the adjustable speed target');
+assert.ok(fasterBoost.seconds < defaultBoost.seconds && defaultBoost.seconds < flat.seconds,
+  'tire drives make powered flat laps faster than the legacy minimum-speed lap');
+assert.equal(decodeCoaster(encodeCoaster('booster',boostFlat(36))).nodes[0].boosterKmh,36);
+assert.equal(JSON.parse(serializeDraft('booster',boostFlat(400))).nodes[0].boosterKmh,80);
+const warnings = (nodes, track = computeTrack(nodes)) => analyzeRide(track, nodes.length).bySpan;
+for (const [name, nodes] of Object.entries(PRESETS))
+  assert.equal(warnings(nodes,presetLaps[name].track).size,0,name+' preset has no sustained warnings');
+assert.ok(warnings(flatNodes,flat.track).get(1)?.has('long minimum-speed crawl'),
+  'the unpowered flat lap warns on the actual crawling span');
+assert.equal(warnings(boostFlat(25),defaultBoost.track).size,0,'adding power clears the crawl');
+const lateBooster = flatNodes.map((n,i)=>({...n,x:n.x*4.4,z:n.z*4.4,
+  ...(i===2&&{segment:'booster',boosterKmh:36})}));
+const longLap = lap(lateBooster);
+assert.equal(longLap.maxKmh,36,'the complete long lap reaches the late Booster');
+const partial = analyzeRide(longLap.track,lateBooster.length);
+assert.equal(partial.incomplete,true,'a lap beyond the preview budget must be marked partial');
+assert.equal(partial.maxKmh,null,'an unchecked late Booster must not yield a top-speed estimate');
+assert.ok(partial.bySpan.get(1)?.has('long minimum-speed crawl'),'partial analysis retains warnings from the checked section');
+const hairpin = [[8,100],[8,0],...Array.from({length:7},(_,i)=>{
+  const angle = -(i+1)*Math.PI/8;
+  return [8*Math.cos(angle),8*Math.sin(angle)];
+}),[-8,0],[-8,100]].map(([x,z],i)=>({x,z,h:3,bank:0,station:i===0,segment:'booster',boosterKmh:80}));
+assert.ok(warnings(hairpin).get(4)?.has('high lateral G'),'a fast hairpin warns at the high-G span');
+const corner = [
+  {x:0,z:0,h:8,bank:170,station:true,segment:'booster',boosterKmh:36},
+  {x:20,z:0,h:20,bank:-171},
+  {x:20,z:20,h:8,bank:170},
+  {x:0,z:20,h:12,bank:170}
+];
+const smoothed = structuredClone(corner);
+assert.ok(smoothLocalNodes(smoothed,0,false));
+assert.deepEqual(smoothed.map(n=>n.h),[14,14,8,12],'open smoothing uses the original neighboring heights');
+assert.ok(Math.abs(smoothed[0].bank)>=175,'banking smooths across the 180-degree seam');
+assert.deepEqual(smoothed.map(({h,bank,...rest})=>rest),corner.map(({h,bank,...rest})=>rest));
+assert.deepEqual(smoothed.slice(2),corner.slice(2),'open endpoints never wrap');
+for (const lastBank of [165,175]) {
+  const draft = [0,-20,55,lastBank].map((bank,i)=>({x:i*10,z:0,h:3,bank}));
+  assert.ok(smoothLocalNodes(draft,0,false),'the far end of an open draft does not block local banking');
+  assert.ok(draft[0].bank<0 && draft[1].bank>-20,'smoothing still moves both local banks toward their neighbors');
+  assert.deepEqual(draft.slice(2).map(n=>n.bank),[55,lastBank]);
+}
+assert.ok(smoothLocalNodes(smoothed,0,true));
+assert.notEqual(smoothed[3].h,corner[3].h,'a closed station smooths its preceding neighbor');
+const stack = [3,15].map((h,i)=>({x:0,z:0,h,bank:i*60}));
+assert.ok(smoothLocalNodes(stack,0,false),'banking can still be smoothed on stacked points');
+assert.deepEqual(stack.map(n=>n.h),[3,15],'smoothing must not collapse a vertical span');
+assert.deepEqual(stack.map(n=>n.bank),[30,30]);
+const zeroArc = computeTrack(flatNodes.map(n=>({...n,x:0,z:0})));
+assert.equal(zeroArc.totalLen,0);
+assert.deepEqual(sampleAt(zeroArc,0).pos,zeroArc.samples[0].pos,'sampling a zero-length arc returns the first sample');
+const corkscrew = [0,120,-120,0].map((bank,i)=>({x:i*10,z:0,h:3,bank}));
+const openRoll = structuredClone(corkscrew);
+smoothLocalNodes(openRoll,1,false);
+assert.deepEqual(openRoll,corkscrew,'smoothing an evenly spaced open corkscrew retains its full roll');
+const unevenRoll = [0,91,-110,0].map((bank,i)=>({...corkscrew[i],bank}));
+assert.ok(smoothLocalNodes(unevenRoll,1,false));
+assert.deepEqual(unevenRoll.map(n=>n.bank),[0,108,-122,0],
+  'an uneven corkscrew smooths toward its neighbors on the same revolution');
+const closedRoll = [corkscrew[2],corkscrew[3],corkscrew[0],corkscrew[1]].map(n=>({...n}));
+smoothLocalNodes(closedRoll,0,true);
+const turn = closedRoll.map((n,i)=>((closedRoll[(i+1)%closedRoll.length].bank-n.bank+540)%360)-180);
+assert.ok(turn.every(delta=>delta>=0),'smoothing a corkscrew across the station seam does not reverse banking');
+assert.equal(turn.reduce((sum,delta)=>sum+delta,0),360,'closed smoothing preserves a full turn across the seam');
+const bankTurn = (a,b) => ((b-a+540)%360)-180;
+for (const [banks, minimum] of [[[0,120,-120,0,-30],360],[[0,90,180,150],180]]) {
+  for (const direction of [-1,1]) {
+    const draft = banks.map((bank,i)=>({x:i*10,z:0,h:3,bank:bank*direction}));
+    const original = draft.slice(1).map((n,i)=>bankTurn(draft[i].bank,n.bank));
+    smoothLocalNodes(draft,0,false);
+    const deltas = draft.slice(1).map((n,i)=>bankTurn(draft[i].bank,n.bank));
+    assert.ok(deltas.every((delta,i)=>delta*original[i]>=0),'no physical draft span reverses its banking');
+    assert.ok(deltas.slice(0,-1).reduce((sum,delta)=>sum+delta,0)*direction>=minimum,
+      'a later bank-back does not hide a completed half or full roll');
+  }
+}
+console.log('PASS Smooth preserves local half and full rolls even when the draft banks back');
+console.log('PASS Booster speeds and round-trip, clean preset warnings, crawl and high-G detection, local smoothing');
 const gentle = [{...userNodes[0],h:3}, {...userNodes[1],h:9}, ...userNodes.slice(2).map(n=>({...n,h:3}))];
 const lifted = lap(typed(gentle,0,'lift'));
 assert.ok(lifted.seconds < lap(gentle).seconds,'Lift must power a climb shorter than 8 m');
