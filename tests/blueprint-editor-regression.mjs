@@ -75,7 +75,7 @@ for(const text of [
   "controls.touches.ONE = view === '3d' ? THREE.TOUCH.ROTATE : THREE.TOUCH.PAN",
   "if ((editorView === 'side' || editorView === 'front') && elevationPress && grabSnap)",
   "const pointHeight = editorView === 'top' ? prev.h : 3;",
-  "if (editorView !== '3d') setEditorView('3d');",
+  "renderer.render(scene, mode === 'ride' ? rideCamera : camera);",
   "setEditorView('top'); // new coaster opens as a blueprint"
 ]) assert.ok(moduleScript.includes(text),'missing editor behavior '+text);
 for(const view of ['top','side','front','3d'])

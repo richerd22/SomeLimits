@@ -93,6 +93,21 @@ async function accelerateLaps(page){
         return {speed: !!speedRibbon?.visible, segment: !!segmentRibbon?.visible,
           colors: [...(visible?.geometry.attributes.color.array ?? [])]};
       };
+      window.__testWorkspace = () => {
+        const node = nodes[selected];
+        camera.updateMatrixWorld();
+        const point = new THREE.Vector3(node.x, node.h, node.z).project(camera);
+        const x = (point.x + 1) * innerWidth / 2, y = (1 - point.y) * innerHeight / 2;
+        return {
+          view: editorView, selected, painted: [segmentRibbon, speedRibbon, warningRibbon].map(mesh => !!mesh?.visible),
+          handles: !!handleGroup?.visible, physicalTrack: trackGroup.visible,
+          panelScroll: document.getElementById('ui').scrollTop,
+          x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100,
+          clear: point.z > -1 && point.z < 1 && x >= 20 && x <= innerWidth - 20 &&
+            y >= 20 && y <= document.getElementById('ui').getBoundingClientRect().top - 20 &&
+            document.elementFromPoint(x, y) === renderer.domElement
+        };
+      };
       window.__slBooted = true;`).replace(update,`if (mode === 'ride' && ride) {
       if (window.__testFastLap) {
         for (let i = 0; i < 1199 && !ride.finished; i++) stepRide(track, ride, 1 / 60);
@@ -114,6 +129,29 @@ async function finishBrowserLap(page,{touch=false}={}){
   assert.ok(parseFloat(await page.locator('#lapLen').textContent())>0);
   assert.ok(parseFloat(await page.locator('#lapMaxV').textContent())>0);
   await page.evaluate(()=>{ window.__testFastLap=false; });
+}
+async function assertCleanRide(page,{touch=false}={}){
+  const press=async selector=>touch ? page.locator(selector).tap() : page.locator(selector).click();
+  const autosave=()=>page.evaluate(()=>localStorage.getItem('somelimits-autosave-v1'));
+  const workspace=()=>page.evaluate(()=>window.__testWorkspace());
+  const beforeSave=await autosave();
+  const before=await workspace();
+  assert.ok(before.handles && before.painted.some(Boolean),'exercise an editor with diagnostic paint');
+  await press('#btnRide');
+  for(const selector of ['#ui','#mode','#hint','#editorDock','#linkedPane','#hLabel','#toast',
+    '#titleScreen','#libraryScreen','#manualScreen','#lapScreen'])
+    assert.equal(await page.locator(selector).isVisible(),false,selector+' during POV');
+  assert.equal(await page.locator('#hud button:visible').count(),1);
+  for(const id of ['hudSpeed','hudG','hudLap','btnExitRide'])
+    assert.equal(await page.locator('#'+id).isVisible(),true);
+  const during=await workspace();
+  assert.deepEqual(during.painted,[false,false,false]);
+  assert.equal(during.handles,false);
+  assert.equal(during.physicalTrack,true);
+  await press('#btnExitRide');
+  assert.equal(await page.locator('#hud').isVisible(),false);
+  assert.deepEqual(await workspace(),before);
+  assert.equal(await autosave(),beforeSave);
 }
 try {
   browser=await chromium.launch({headless:true,args:[
@@ -380,6 +418,15 @@ try {
   assert.deepEqual(await guideState(),untouched);
   assert.equal(await guide.locator('#btnUndo').isDisabled(),true);
   await speedToggle.click();
+  assert.deepEqual((await guide.evaluate(()=>window.__testWorkspace())).painted,[false,true,true]);
+  await assertCleanRide(guide);
+  await guide.locator('#selSegment').selectOption('booster');
+  await guide.locator('[data-editor-view="3d"]').click();
+  assert.equal((await guide.evaluate(()=>window.__testWorkspace())).painted[0],true,'3D displays the Booster ribbon in edit');
+  await assertCleanRide(guide);
+  await guide.locator('#btnUndo').click();
+  await guide.locator('[data-editor-view="side"]').click();
+  console.log('PASS desktop POV: hides editor DOM, handles, warnings, heat and 3D Booster paint; restores workspace');
   await warningButton.click();
   const highGFix=guide.getByRole('button',{name:'Fix Point 2: high vertical G',exact:true});
   for(const view of ['top','side']){
@@ -2080,6 +2127,33 @@ try {
   console.log('PASS 80-node WebGL import/height edit/undo-redo: all 79 neighbors unchanged; '+
     'import wall '+importWallMs+'ms, slider edit wall '+editWallMs+'ms (software WebGL timing diagnostic)');
   await multi.close();
+
+  const sheetContext=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  const sheetPage=await sheetContext.newPage();
+  await accelerateLaps(sheetPage);
+  const sheetErrors=await prepare(sheetPage);
+  await sheetPage.locator('#btnStartNew').tap();
+  await sheetPage.locator('#btnStarterLoop').tap();
+  await sheetPage.locator('[data-editor-view="side"]').tap();
+  await sheetPage.locator('#btnPanel').tap();
+  for(const [width,height] of [[390,844],[360,740],[844,390]]){
+    await sheetPage.setViewportSize({width,height});
+    assert.equal(await sheetPage.locator('#btnPanel').getAttribute('aria-expanded'),'true');
+    for(let i=0;i<9;i++){
+      await sheetPage.locator('#btnNextNode').tap();
+      await sheetPage.waitForFunction(()=>window.__testWorkspace().clear,null,{timeout:4000});
+    }
+  }
+  await sheetPage.setViewportSize({width:390,height:844});
+  await sheetPage.locator('#selSegment').selectOption('booster');
+  await sheetPage.locator('#btnSpeedColor').tap();
+  await sheetPage.waitForFunction(()=>window.__testWorkspace().clear);
+  await assertCleanRide(sheetPage,{touch:true});
+  assert.equal(await sheetPage.locator('#btnPanel').getAttribute('aria-expanded'),'true');
+  await sheetPage.waitForFunction(()=>window.__testWorkspace().clear);
+  assert.deepEqual(sheetErrors,[]);
+  console.log('PASS touch Inspector: every selected node above open sheet at 390x844, 360x740 and 844x390; clean POV restores it');
+  await sheetContext.close();
 
   console.log('PASS browser smoke: actual Three.js module + editor DOM in headless Chromium');
 } finally {
