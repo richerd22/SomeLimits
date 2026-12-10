@@ -62,6 +62,12 @@
   #buildStep{display:block;color:#C6FF00;font-size:10px;letter-spacing:.09em;margin-bottom:3px}
   #hint button{margin:0;min-height:30px}
   #btnRideWarnings{border-color:#ff6996;color:#ffb0c7}
+  #hint:has(#rideWarningList:not([hidden])){z-index:7}
+  #rideWarningList{box-sizing:border-box;width:100%;max-height:36vh;overflow:auto;overscroll-behavior:contain}
+  .rideWarningRow{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:4px}
+  #rideFixStatus{width:100%}
+  #speedLegend{display:flex;align-items:center;gap:6px;font-size:11px}
+  #speedLegend i{width:56px;height:6px;border-radius:3px;background:linear-gradient(90deg,#277bff,#ffda42)}
   #hint [hidden],#boosterOptions[hidden],body:not(.advanced) [data-advanced]{display:none!important}
   #trackLegend{margin-top:7px}
   #trackLegend .legendTypes{display:flex;gap:3px;font-size:9px}
@@ -311,7 +317,6 @@
     <input type="file" id="fileImp" accept=".json,.csv" style="display:none">
     <button id="btnExportCsv">nl2 csv</button>
     <button id="btnPng">png</button>
-    <button id="btnShare">copy share link</button>
   </div>
   <div class="sub" id="saveMsg" style="margin-top:6px"></div>
   <hr>
@@ -405,8 +410,17 @@
     <button id="btnStarterLoop" type="button" hidden>Starter loop</button>
     <button id="btnCloseCircuit" class="primary" type="button" hidden>Close circuit</button>
     <button id="btnRide" class="primary" type="button">RIDE IT</button>
-    <button id="btnRideWarnings" type="button" hidden title="Jump to the next span with a ride warning"></button>
+    <button id="btnRideWarnings" type="button" hidden aria-controls="rideWarningList" aria-expanded="false" title="Show ride warnings and jump to the next affected point"></button>
+    <button id="btnSpeedColor" type="button" hidden aria-pressed="false">Speed colors</button>
+    <button id="btnShare" type="button" hidden>Share</button>
   </div>
+  <div id="speedLegend" hidden aria-label="Predicted speed gradient">0 <i></i><span id="speedLegendMax"></span></div>
+  <span id="speedUnavailable" hidden>Speed colors need a complete preview.</span>
+  <div id="rideWarningList" hidden>
+    <button id="btnHideRideWarnings" type="button">Hide warnings</button>
+    <div id="rideWarningRows"></div>
+  </div>
+  <div id="rideFixStatus" role="status" hidden></div>
   <span id="rideAnalysisStatus" role="status" hidden>Lap too slow to analyze fully.</span>
 </div>
 <div id="toast"></div>
@@ -503,7 +517,8 @@
       <li><b>New coaster</b> opens a blank TOP drawing. Click to place your station and add at least three more points, then press <b>Close circuit</b>. Or press <b>Starter loop</b> on a blank plot for a circuit you can edit and ride right away; Undo takes you back to blank.</li>
       <li><b>TOP</b> clicks keep the last point's height. <b>SIDE</b> clicks set height and keep the hidden coordinate; drag points in SIDE to make hills. <b>Advanced</b> reveals FRONT, 3D and precision tools. FRONT also sets height; 3D ground clicks in a draft place points at 3 m. In 3D, drag a lime point sideways to move it or up/down to raise it; the orange cap and height slider let you change height directly.</li>
       <li><b>Track after this point</b> sets the outgoing span. <b>Auto</b> adds a lift on climbs of 8 m or more and brakes before the station. <b>Lift</b> adds an uphill chain, <b>Brakes</b> slow the train, and <b>Normal</b> adds neither. Purple <b>Booster</b> tires accelerate toward the selected speed (25 km/h by default), including on flat track. Without power, flat track can rely on the minimum-speed assist.</li>
-      <li>On a closed circuit, pink warnings mark sustained crawling or extreme G. Click the guide's warning count to find the affected points. <b>Smooth</b> eases the selected point and its neighbors in height and bank; the whole change is undoable.</li>
+      <li>On a closed circuit, pink warnings mark sustained crawling or extreme G. Open the warning list and use <b>Fix</b> to try a 25 km/h Booster or Smooth. If the preview can't verify the fix, your track stays unchanged. Undo restores a successful fix. You can also use <b>Smooth</b> directly on a selected point and its neighbors.</li>
+      <li><b>Speed colors</b> paints the preview's predicted speeds in TOP, SIDE, and the linked drawing: blue is slow and yellow is fast. Turn it off to see segment colors again. Partial previews don't show a speed map.</li>
       <li>on a closed circuit, <b>double-click</b> the rail to insert a point, or click empty TOP/3D ground to insert a point into the closest section. Banking past +/-90 degrees rolls the train over - rolls are banking, loops are shapes (next section).</li>
       <li><b>drag the blue grip</b> around the selected node to bank it - the grip rides a ring around the point on the end of a bar, sitting wherever the current bank has rolled it; pull it around and the track rolls with your hand, degrees floating by the point. <b>shift-drag</b> (or right-drag) a node sideways does the same thing the old way, and the slider drives the same number; all three stay in sync.</li>
       <li>the point stays where you drag it. the neighbours and their banking do not shift when you let go. the track between points is smoothed by the spline, not by moving your points behind your back.</li>
@@ -523,10 +538,10 @@
     </ul>
     <h3>saving + sharing</h3>
     <ul>
-      <li><b>save to library</b> keeps named coasters in this browser. the library shows a top-down blueprint of each one.</li>
+      <li><b>save to library</b> keeps named coasters in this browser. the library shows a top-down blueprint of finished circuits.</li>
       <li><b>json</b> downloads your coaster - even a half-built open draft. <b>import</b> restores that draft to keep building or reads a completed coaster or NL2-style csv.</li>
       <li><b>nl2 csv</b> exports the track spline (position + up vectors) for NoLimits 2-style importers.</li>
-      <li><b>copy share link</b> hides the whole coaster inside the page URL. send the link, they get your coaster.</li>
+      <li><b>Share</b> in the closed-circuit guide copies a link. Opening it gives the recipient an unsaved, editable copy without changing their library or autosave. The first edit or save keeps any unshelved previous autosave in the library as a recovered draft. Export JSON for open drafts or tracks too big for a link.</li>
     </ul>
     <h3>honest faq</h3>
     <ul>
@@ -881,8 +896,7 @@ function computeTrack(nodes) {
      the exact answer is still 0, so nothing established moves. */
   const stationS = arcOfPoint(samples, pts[stIdx], stIdx / N, true, totalLen);
   for (const sm of samples) {
-    const dToStation = ((stationS - sm.s) % totalLen + totalLen) % totalLen;
-    sm.brake = sm.override ? sm.override === 'brakes' : dToStation < 32 && dToStation > 0.5;
+    sm.brake = sm.override ? sm.override === 'brakes' : inStationBrakeRun(stationS, sm.s, totalLen);
   }
   /* ROUND 17 REVERT (Grain): no poweredFlat. ChatGPT's station-tire
      drive for flat circuits un-decided a question round 16 explicitly
@@ -890,6 +904,11 @@ function computeTrack(nodes) {
      160.9s -> 34.6s. Flat circuits crawl at the min-speed floor again
      until Richard decides otherwise. */
   return {samples, totalLen, stationS, curve};
+}
+
+function inStationBrakeRun(stationS, s, totalLen) {
+  const dToStation = ((stationS - s) % totalLen + totalLen) % totalLen;
+  return dToStation < 32 && dToStation > 0.5;
 }
 
 function sampleAt(track, s) {
@@ -1024,8 +1043,9 @@ function stepRide(track, ride, dt) {
   ride.maxV = Math.max(ride.maxV, ride.v);
 }
 
+const CRAWL_WARNING = 'long minimum-speed crawl';
 const WARNING_RULES = [
-  {label: 'long minimum-speed crawl', seconds: 20},
+  {label: CRAWL_WARNING, seconds: 20},
   {label: 'high vertical G', seconds: 0.5},
   {label: 'strong negative vertical G', seconds: 0.6},
   {label: 'high lateral G', seconds: 0.75}
@@ -1036,16 +1056,18 @@ function analyzeRide(track, nodeCount) {
     sm.span ?? (i === SAMPLES ? 0 : Math.min(nodeCount - 1, Math.floor(track.curve.getUtoTmapping(i / SAMPLES) * nodeCount))));
   const bySpan = new Map();
   if (!Number.isFinite(track.totalLen) || track.totalLen <= 0)
-    return {spans, bySpan, incomplete: false, maxKmh: null};
+    return {spans, bySpan, incomplete: false, maxKmh: null, speeds: null, stoppedAtStation: false};
   const dt = 1 / 30;
   const ride = createRide(track);
+  const speeds = new Float32Array(SAMPLES).fill(-1);
   const runs = WARNING_RULES.map(() => ({steps: 0, spans: new Set()}));
   for (let i = 0; i < 240 / dt && !ride.finished; i++) {
-    const start = ride.s;
+    const index = Math.floor(ride.s / track.totalLen * SAMPLES) % SAMPLES;
+    speeds[index] = ride.v * 3.6;
     const assist = ride.assistSeconds;
     stepRide(track, ride, dt);
     if (ride.finished || ride.time < 0.75) continue;
-    const span = spans[Math.floor(start / track.totalLen * SAMPLES) % SAMPLES];
+    const span = spans[index];
     const active = [ride.assistSeconds > assist, ride.gVert > 4.5, ride.gVert < -2, Math.abs(ride.gLat) > 3];
     runs.forEach((run, j) => {
       if (!active[j]) { run.steps = 0; run.spans.clear(); return; }
@@ -1060,7 +1082,39 @@ function analyzeRide(track, nodeCount) {
       run.spans.clear();
     });
   }
-  return {spans, bySpan, incomplete: !ride.finished, maxKmh: ride.finished ? Math.round(ride.maxV * 3.6) : null};
+  if (ride.finished) {
+    const first = speeds.findIndex(speed => speed >= 0);
+    let previous = first;
+    for (let i = first + 1; i <= first + SAMPLES; i++) {
+      const current = i % SAMPLES;
+      if (speeds[current] < 0) continue;
+      for (let j = previous + 1; j < i; j++)
+        speeds[j % SAMPLES] = speeds[previous % SAMPLES] +
+          (speeds[current] - speeds[previous % SAMPLES]) * (j - previous) / (i - previous);
+      previous = i;
+    }
+  }
+  return {spans, bySpan, incomplete: !ride.finished, maxKmh: ride.finished ? Math.round(ride.maxV * 3.6) : null,
+    speeds: ride.finished ? speeds : null,
+    stoppedAtStation: ride.finished && !ride.running && ride.s === track.stationS && ride.v === 0};
+}
+
+function tryRideFix(nodes, span, issue) {
+  if (!nodes[span] || !WARNING_RULES.some(rule => rule.label === issue)) return null;
+  const next = structuredClone(nodes);
+  if (issue === CRAWL_WARNING) {
+    next[span].segment = 'booster';
+    next[span].boosterKmh = boosterSpeed();
+  } else if (!smoothLocalNodes(next, span, true)) return null;
+  const candidate = computeTrack(next);
+  if (candidate.totalLen <= 0 || !Number.isFinite(candidate.totalLen)) return null;
+  if (issue === CRAWL_WARNING) {
+    const original = computeTrack(nodes);
+    if (candidate.samples.some((sm, i) => sm.span === span && sm.boost && original.samples[i].brake &&
+        inStationBrakeRun(original.stationS, original.samples[i].s, original.totalLen))) return null;
+  }
+  const result = analyzeRide(candidate, next.length);
+  return result.stoppedAtStation && !result.bySpan.get(span)?.has(issue) ? next : null;
 }
 
 /* Expose what the physics actually did on the lap, not an estimate
@@ -1156,14 +1210,17 @@ function encodeCoaster(name, nodes) {
   let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+const MAX_SHARE_LENGTH = 65536;
 function decodeCoaster(str) {
+  if (str.length > MAX_SHARE_LENGTH || !/^[\w-]+$/.test(str)) return null;
   try {
     const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
     const bin = atob(b64 + '='.repeat((4 - b64.length % 4) % 4));
     const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
-    const data = JSON.parse(new TextDecoder().decode(bytes));
+    const data = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(bytes));
     const n = data && sanitizeNodes(data.nodes);
-    return n && {name: String(data.name || 'shared coaster').slice(0, 60), nodes: n};
+    return n && n.length === data.nodes.length ?
+      {name: String(data.name || 'shared coaster').slice(0, 60), nodes: n} : null;
   } catch { return null; }
 }
 /* === CORE END === */
@@ -1934,6 +1991,10 @@ function buildPrimaryTangentGuide() {
 
 const SEGMENT_COLORS = {normal: '#82b8d4', lift: '#c6ff58', brakes: '#ff9a5e', booster: '#d39bff'};
 const WARNING_COLOR = '#ff6996';
+const SPEED_COLORS = Array.from({length: 33}, (_, i) => {
+  const channels = [[39,255],[123,218],[255,66]].map(([a,b]) => Math.round(a + (b - a) * i / 32));
+  return '#' + channels.map(n => n.toString(16).padStart(2, '0')).join('');
+});
 function segmentColor(sample) {
   return SEGMENT_COLORS[sample.boost ? 'booster' : sample.brake ? 'brakes' : sample.lift ? 'lift' : 'normal'];
 }
@@ -1966,19 +2027,66 @@ function buildSegmentRibbon(samples, view, paint = segmentColor, width = 0.5) {
 }
 
 let warningKey = '', warningTimer, warningResult, warningRibbon, warningCursor = 0;
+let warningListOpen = false, listedWarnings;
+let speedColorsEnabled = false, speedRibbon, segmentRibbon;
+function previewSpeedColor(sample, i) {
+  if (!speedColorsEnabled || !warningResult?.speeds) return segmentColor(sample);
+  const max = Math.max(1, warningResult.maxKmh);
+  return SPEED_COLORS[Math.min(32, Math.round(warningResult.speeds[i] / max * 32))];
+}
+function renderSpeedColors() {
+  const button = $('btnSpeedColor');
+  button.hidden = building;
+  button.setAttribute('aria-pressed', String(speedColorsEnabled));
+  const show = speedColorsEnabled && !!warningResult?.speeds;
+  $('speedLegend').hidden = !show;
+  $('speedLegendMax').textContent = show ? warningResult.maxKmh + ' km/h' : '';
+  $('speedUnavailable').hidden = !speedColorsEnabled || !warningResult || show || building;
+  const onPaper = show && (editorView === 'top' || editorView === 'side');
+  if (onPaper && !speedRibbon && trackGroup) {
+    speedRibbon = buildSegmentRibbon(track.samples, editorView, previewSpeedColor);
+    trackGroup.add(speedRibbon);
+  }
+  if (speedRibbon) speedRibbon.visible = onPaper;
+  if (segmentRibbon) segmentRibbon.visible = !onPaper;
+}
 function warningColor(sample, i) {
   return warningResult?.bySpan.has(warningResult.spans[i]) ? WARNING_COLOR : null;
 }
 function renderRideWarnings() {
+  renderSpeedColors();
   const button = $('btnRideWarnings');
   const count = warningResult?.bySpan.size ?? 0;
   const incomplete = warningResult?.incomplete ?? false;
   button.hidden = count === 0;
   button.textContent = count + (count === 1 ? ' warning' : ' warnings') + (incomplete ? ' (partial)' : '');
+  const showList = warningListOpen && count > 0;
+  button.setAttribute('aria-expanded', String(showList));
+  $('rideWarningList').hidden = !showList;
+  if (showList && listedWarnings !== warningResult) {
+    listedWarnings = warningResult;
+    const rows = [];
+    for (const [span, issues] of [...warningResult.bySpan].sort(([a], [b]) => a - b)) {
+      for (const issue of issues) {
+        const row = document.createElement('div');
+        row.className = 'rideWarningRow';
+        const label = document.createElement('span');
+        label.textContent = 'Point ' + (span + 1) + ': ' + issue;
+        const fix = document.createElement('button');
+        fix.type = 'button';
+        fix.textContent = 'Fix';
+        fix.setAttribute('aria-label', 'Fix ' + label.textContent);
+        fix.addEventListener('click', () => applyRideFix(span, issue));
+        row.append(label, fix);
+        rows.push(row);
+      }
+    }
+    $('rideWarningRows').replaceChildren(...rows);
+  }
   $('rideAnalysisStatus').hidden = !incomplete;
   if (!building && track?.samples.some(s => s.boost))
     $('dsV').textContent = warningResult?.maxKmh == null ? '—' : warningResult.maxKmh + ' km/h';
-  if (!count || !trackGroup) return;
+  if (!count || !trackGroup || warningRibbon) return;
   warningRibbon = buildSegmentRibbon(track.samples, editorView, warningColor, editorView === '3d' ? 1.35 : 1.25);
   warningRibbon.renderOrder = 0;
   warningRibbon.visible = mode === 'edit';
@@ -1991,6 +2099,8 @@ function syncRideWarnings() {
     clearTimeout(warningTimer);
     warningResult = null;
     warningCursor = 0;
+    $('rideFixStatus').hidden = true;
+    if (!key) warningListOpen = false;
     if (key) {
       warningTimer = setTimeout(() => {
         warningResult = analyzeRide(track, nodes.length);
@@ -2015,10 +2125,14 @@ function buildTrack() {
   prevLiftSeen = hasLift;
   disposeEditGroup(trackGroup);
   warningRibbon = null;
+  speedRibbon = segmentRibbon = null;
   disposeEditGroup(handleGroup);
   trackGroup = new THREE.Group(); handleGroup = new THREE.Group();
   const samples = track.samples;
-  if (editorView !== '3d') trackGroup.add(buildSegmentRibbon(samples, editorView));
+  if (editorView !== '3d') {
+    segmentRibbon = buildSegmentRibbon(samples, editorView);
+    trackGroup.add(segmentRibbon);
+  }
   else if (samples.some(s => s.boost))
     trackGroup.add(buildSegmentRibbon(samples, editorView, s => s.boost && segmentColor(s)));
 
@@ -2634,6 +2748,7 @@ function buildLoneStation() {
   prevLiftSeen = false;
   disposeEditGroup(trackGroup);
   warningRibbon = null;
+  speedRibbon = segmentRibbon = null;
   disposeEditGroup(handleGroup);
   trackGroup = new THREE.Group(); handleGroup = new THREE.Group();
   if (nodes.length === 1) {
@@ -2730,6 +2845,7 @@ function syncBuildUI() {
   if (snapRing.visible) snapRing.position.set(entry.x, 0.12, entry.z);
   $('btnCloseCircuit').hidden = !closable;
   $('btnStarterLoop').hidden = !building || nodes.length > 0;
+  $('btnShare').hidden = building;
   $('btnRide').disabled = building;
   els.station.disabled = building;
   $('buildTools').style.display = mode === 'edit' && building ? 'block' : 'none';
@@ -3128,14 +3244,38 @@ $('btnCloseCircuit').addEventListener('click', () => {
   if (mode === 'edit' && canClose()) closeLoop();
 });
 $('btnStarterLoop').addEventListener('click', addStarterLoop);
+function applyRideFix(span, issue) {
+  if (mode !== 'edit' || building || !warningResult?.bySpan.get(span)?.has(issue)) return;
+  const next = tryRideFix(nodes, span, issue);
+  if (next) {
+    selected = span;
+    commit(next);
+    buildTrack();
+  }
+  const status = $('rideFixStatus');
+  status.textContent = next ? 'Fixed Point ' + (span + 1) + ' · Undo to revert.' :
+    'Could not clear this warning. Track unchanged.';
+  status.hidden = false;
+}
 $('btnRideWarnings').addEventListener('click', () => {
   if (!warningResult?.bySpan.size) return;
+  warningListOpen = true;
   const entries = [...warningResult.bySpan].sort(([a], [b]) => a - b);
   const [index, issues] = entries[warningCursor++ % entries.length];
   selected = index;
   buildTrack();
   focusSelectedNode();
   toast('Point ' + (index + 1) + ': ' + [...issues].join(', ') + '.', 4000);
+});
+$('btnHideRideWarnings').addEventListener('click', () => {
+  warningListOpen = false;
+  renderRideWarnings();
+  $('btnRideWarnings').focus();
+});
+$('btnSpeedColor').addEventListener('click', () => {
+  speedColorsEnabled = !speedColorsEnabled;
+  renderSpeedColors();
+  linkedPane?.refresh();
 });
 $('btnView').addEventListener('click', () => { if (mode === 'ride') cycleView(); });
 $('btnEdit').addEventListener('click', () => setMode('edit'));
@@ -3271,14 +3411,14 @@ let history = [], hIndex = -1;
    Otherwise undoing then redoing a DROP leaves the selection on the
    penultimate point and the next arrow edits the wrong control node. */
 function snapshot(nextNodes) { return {name: trackName, nodes: structuredClone(nextNodes), building, selected}; }
-function commit(nextNodes = nodes) {
+function commit(nextNodes = nodes, persist = true) {
   history = history.slice(0, hIndex + 1);
   history.push(snapshot(nextNodes));
   if (history.length > 100) history.shift();
   hIndex = history.length - 1;
   nodes = nextNodes;
   syncHistoryButtons();
-  autosave();
+  if (persist) persistDraft();
 }
 function applyState(st) {
   trackName = st.name; nodes = structuredClone(st.nodes);
@@ -3286,15 +3426,15 @@ function applyState(st) {
   selected = nodes.length ?
     THREE.MathUtils.clamp(Number.isInteger(st.selected) ? st.selected : selected, 0, nodes.length - 1) : 0;
   liftToastMutedUntil = performance.now() + 2500; // a restored lift is not a newborn lift
-  buildTrack(); syncPanel(); autosave();
+  buildTrack(); syncPanel(); persistDraft();
 }
 /* start a fresh history whose ONLY entry is the current document.
    loading a document (new / preset / library / import) is not an
    edit - undo must never walk back into a different coaster. */
-function resetHistory() {
+function resetHistory(persist = true) {
   linkedPane?.resetFraming();
   draftingCameraStates = Object.create(null); // new/imported document, never stale camera targets
-  history = []; hIndex = -1; commit();
+  history = []; hIndex = -1; commit(nodes, persist);
 }
 function undo() {
   if (hIndex > 0) { hIndex--; applyState(history[hIndex]); syncHistoryButtons(); }
@@ -4391,8 +4531,11 @@ const LIB_KEY = 'somelimits-library-v1';
    every coaster. Cache only while the page is open. */
 const libraryBlueprints = new Map();
 const MAX_LIBRARY_BLUEPRINTS = 40;
+function libraryNodes(entry) {
+  return entry.recoveredAutosave ? JSON.parse(entry.recoveredAutosave).nodes : entry.nodes;
+}
 function libraryBlueprint(entry) {
-  const signature = JSON.stringify(entry.nodes);
+  const signature = entry.recoveredAutosave ?? JSON.stringify(entry.nodes);
   const cached = libraryBlueprints.get(entry.id);
   if (cached && cached.signature === signature) {
     /* A small LRU: frequently viewed coasters stay ready, while an
@@ -4402,7 +4545,7 @@ function libraryBlueprint(entry) {
     return cached.src;
   }
   try {
-    const src = blueprint(entry.nodes);
+    const src = blueprint(libraryNodes(entry));
     libraryBlueprints.delete(entry.id);
     libraryBlueprints.set(entry.id, {signature, src});
     if (libraryBlueprints.size > MAX_LIBRARY_BLUEPRINTS) {
@@ -4456,6 +4599,44 @@ function storeLib(lib) {
     return false;
   }
 }
+function preservePreviousAutosave() {
+  try {
+    const raw = localStorage.getItem('somelimits-autosave-v1');
+    if (raw === null) return true;
+    const previous = JSON.parse(raw);
+    const open = !!previous?.building;
+    const points = previous?.nodes;
+    if (Array.isArray(points) && (open || points.length >= 4) &&
+        points.every(point => point && [point.x, point.z, point.h, point.bank].every(Number.isFinite))) {
+      const previousName = String(previous.name || 'untitled coaster');
+      const serialized = JSON.stringify(points);
+      if (previousName === trackName && open === building && serialized === JSON.stringify(nodes)) return true;
+      const lib = loadLib();
+      if (lib.some(entry => entry.recoveredAutosave === raw ||
+          (!!entry.building === open && (entry.name === previousName || entry.recoveredFrom === previousName) &&
+          JSON.stringify(entry.nodes) === serialized))) return true;
+      const base = 'Recovered draft: ' + previousName;
+      let name = base.slice(0, 60), suffix = 2;
+      while (name === trackName || lib.some(entry => entry.name === name)) {
+        const tail = ' (' + suffix++ + ')';
+        name = base.slice(0, 60 - tail.length) + tail;
+      }
+      const geometry = open ? points.length >= 2 ? computeOpenTrack(points) : null : computeTrack(points);
+      const recovered = {
+        id: 'recovered-' + Date.now().toString(36), name, recoveredAutosave: raw,
+        updatedAt: new Date().toISOString(), ...(open && {building: true}),
+        stats: {len: Math.round(geometry?.totalLen ?? 0),
+          maxH: Math.round(Math.max(0, ...points.map(point => point.h)) * 10) / 10, count: points.length}
+      };
+      if (storeLib([recovered, ...lib])) {
+        toast('Previous autosave kept in the library as "' + name + '".', 6500);
+        return true;
+      }
+    }
+  } catch {}
+  toast('Previous autosave was left unchanged. Export JSON to keep this edit.', 6500);
+  return false;
+}
 function saveToLibrary() {
   if (building) { toast('the library shelves finished circuits - close the loop first.'); return; }
   const lib = loadLib();
@@ -4465,12 +4646,13 @@ function saveToLibrary() {
     nodes: structuredClone(nodes),
     stats: {len: Math.round(st.lengthM), maxH: Math.round(st.maxHeightM * 10) / 10, count: st.nodeCount}
   };
-  const existing = lib.findIndex(e => e.name === trackName);
+  const existing = lib.findIndex(e => !e.building && e.name === trackName);
   if (existing >= 0) { entry.id = lib[existing].id; lib[existing] = entry; }
   else lib.unshift(entry);
   if (!storeLib(lib)) return;
   toast('"' + trackName + '" saved to the library.');
   els.saveMsg.textContent = 'saved to library just now.';
+  if (activeShareHash) persistDraft();
 }
 function renderLib() {
   const lib = loadLib();
@@ -4485,9 +4667,11 @@ function renderLib() {
     div.innerHTML = '<img alt="track blueprint"><div class="nm"></div><div class="meta"></div>' +
       '<div class="row"><button data-act="open">open</button><button data-act="rename">rename</button>' +
       '<button data-act="dup">duplicate</button><button data-act="del" class="warn">delete</button></div>';
-    queueLibraryThumb(div.querySelector('img'), entry);
+    if (entry.building) div.querySelector('img').remove();
+    else queueLibraryThumb(div.querySelector('img'), entry);
     div.querySelector('.nm').textContent = entry.name;
-    div.querySelector('.meta').textContent = entry.stats.count + ' nodes - ' + entry.stats.len + ' m - tallest ' + entry.stats.maxH + ' m - saved ' + when;
+    div.querySelector('.meta').textContent = (entry.building ? 'open draft - ' : '') + entry.stats.count +
+      ' nodes - ' + entry.stats.len + ' m - tallest ' + entry.stats.maxH + ' m - saved ' + when;
     div.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
       const act = b.dataset.act;
       if (act === 'open') {
@@ -4503,7 +4687,7 @@ function renderLib() {
           return;
         }
         libArmId = null;
-        trackName = entry.name; nodes = structuredClone(entry.nodes); building = false; selected = Math.max(0, nodes.findIndex(n => n.station));
+        trackName = entry.name; nodes = structuredClone(libraryNodes(entry)); building = !!entry.building; selected = Math.max(0, nodes.findIndex(n => n.station));
         setMode('edit'); buildTrack(); resetHistory(); frameTrack();
         $('libraryScreen').classList.remove('open');
         toast('loaded "' + entry.name + '".');
@@ -4590,15 +4774,15 @@ $('btnPng').addEventListener('click', () => {
 });
 $('btnShare').addEventListener('click', async () => {
   if (building) { toast('share links carry finished circuits - close the loop first.'); return; }
-  const url = location.origin + location.pathname + '#c=' + encodeCoaster(trackName, nodes);
-  try { await navigator.clipboard.writeText(url); toast('share link copied. the whole coaster is inside that URL.'); }
-  catch { prompt('copy this link - the coaster is encoded in it:', url); }
-  /* window.history, spelled out: this module's own `history` is
-     the undo stack, and it shadows the global in here. the bare
-     name threw a TypeError on every share click - the link still
-     reached the clipboard, but the address bar never updated and
-     the console ate an error. (round-7 audit catch.) */
-  window.history.replaceState(null, '', url);
+  const payload = encodeCoaster(trackName, nodes);
+  if (payload.length > MAX_SHARE_LENGTH) {
+    toast('This coaster is too large for a share link. Export JSON instead.', 6500);
+    return;
+  }
+  const url = new URL(location.href);
+  url.hash = 'c=' + payload;
+  try { await navigator.clipboard.writeText(url.href); toast('share link copied. the whole coaster is inside that URL.'); }
+  catch { prompt('copy this link - the coaster is encoded in it:', url.href); }
 });
 $('btnImportJson').addEventListener('click', () => $('fileImp').click());
 $('fileImp').addEventListener('change', e => {
@@ -4673,6 +4857,7 @@ addEventListener('keydown', e => {
       }
     }
     if (e.key.startsWith('Arrow') && editorView !== '3d' && !document.querySelector('.overlay.open')) {
+      if (tag === 'button' && e.target.closest('#rideWarningList, #btnRideWarnings')) return;
       e.preventDefault();
       nudgeSelectedNode(e.key, e.altKey ? .1 : e.shiftKey ? 5 : 1);
     }
@@ -4693,7 +4878,7 @@ addEventListener('keydown', e => {
    system owns 3D rebuilding, Undo and autosave. No second WebGL. */
 linkedPane = createLinkedDrafter({
   element: $('linkedPane'), canvas: $('linkedCanvas'),
-  segmentColor, warningColor,
+  segmentColor: previewSpeedColor, warningColor,
   getState: () => ({nodes,track,selected,building,mode,snap:draftSnap}),
   onSelect(index) {
     if(mode!=='edit'||!nodes[index])return;
@@ -4854,14 +5039,53 @@ $('btnAdvanced').addEventListener('click', () => {
 });
 
 /* ---------------- boot + main loop ---------------- */
+let activeShareHash = '';
+function replaceShareHash(hash) {
+  const url = new URL(location.href);
+  url.hash = hash;
+  window.history.replaceState(null, '', url.href);
+}
+function persistDraft() {
+  if (activeShareHash && !preservePreviousAutosave()) return;
+  if (!autosave() || !activeShareHash) return;
+  if (location.hash === activeShareHash) replaceShareHash('');
+  activeShareHash = '';
+}
+function readShareLink() {
+  const hash = location.hash;
+  if (!hash.startsWith('#c=')) return null;
+  const tooLarge = hash.length - 3 > MAX_SHARE_LENGTH;
+  const shared = tooLarge ? null : decodeCoaster(hash.slice(3));
+  if (!shared) {
+    replaceShareHash(activeShareHash);
+    toast(tooLarge ? 'Share link is too large.' : 'Invalid share link. No coaster was imported.', 6500);
+  }
+  return {shared, hash};
+}
+function openSharedTrack({shared, hash}) {
+  activeShareHash = hash;
+  trackName = shared.name;
+  nodes = shared.nodes;
+  building = false;
+  selected = Math.max(0, nodes.findIndex(n => n.station));
+  for (const id of ['titleScreen', 'lapScreen', 'libraryScreen', 'manualScreen'])
+    $(id).classList.remove('open');
+  toast('Opened "' + trackName + '" as an unsaved copy.', 4500);
+}
+addEventListener('hashchange', () => {
+  const link = readShareLink();
+  if (!link?.shared) return;
+  abortInterruptedInput();
+  openSharedTrack(link);
+  setMode('edit');
+  buildTrack();
+  resetHistory(false);
+  frameTrack();
+});
 (function boot() {
-  let shared = null;
-  if (location.hash.startsWith('#c=')) shared = decodeCoaster(location.hash.slice(3));
-  if (shared) {
-    trackName = shared.name; nodes = shared.nodes;
-    toast('a shared coaster rolled in: "' + trackName + '". it is yours now.');
-    $('titleScreen').classList.remove('open');
-  } else {
+  const link = readShareLink();
+  if (link?.shared) openSharedTrack(link);
+  else {
     try {
       const auto = JSON.parse(localStorage.getItem('somelimits-autosave-v1'));
       if (auto && auto.building && Array.isArray(auto.nodes)) {
@@ -4882,7 +5106,7 @@ $('btnAdvanced').addEventListener('click', () => {
   syncAdvancedEditor();
   if (!advancedEditor) setEditorView('top');
   buildTrack();
-  commit();
+  commit(nodes, !link);
   frameTrack();
   window.__slBooted = true; /* the CDN watchdog above reads this */
 })();

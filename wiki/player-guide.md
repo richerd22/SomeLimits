@@ -97,7 +97,8 @@ On small screens the panels stack. It still works, it is just taller.
 - Speed comes from gravity on slopes, minus drag and rolling friction. The minimum-speed assist keeps the train moving on flat or underpowered stretches.
 - A drop that falls short will not magically make the next hill. Raise the first hill or lower the next one.
 - Check grade in the selected-node readout. A wall is not a hill.
-- Once the circuit is closed, a short pre-ride simulation checks for sustained minimum-speed crawling and extreme vertical or lateral G. Highlighted spans are pink; tap the warning count in the guide to jump to each affected point. If the simulated lap exceeds four minutes, the guide labels the analysis as partial and withholds the Booster speed estimate. Brief spikes and ordinary slow sections are omitted. This is a gameplay hint, not a real-world safety check.
+- Once the circuit is closed, a short pre-ride simulation checks for sustained minimum-speed crawling and extreme vertical or lateral G. Highlighted spans are pink; tap the warning count in the guide to open the list and jump to affected points. Tap **Fix** to try a 25 km/h Booster for a crawl, or Smooth for a G-force warning. If the preview cannot verify the warning is gone, the track stays unchanged. Successful fixes take one Undo to revert. This is a gameplay hint, not a real-world safety check.
+- **Speed colors** uses the same preview to color the closed circuit from slow (blue) to fast (yellow) in TOP, SIDE, and the linked drawing. It's off by default; turn it off again to see the normal segment colors. If the preview exceeds four minutes, the guide marks warnings partial and does not show a speed map or Booster speed estimate.
 - **Smooth** moves the selected point and its immediate neighbors partway toward their surrounding height and bank values without moving them sideways. Undo reverses the entire change.
 
 ### Inversions
@@ -159,7 +160,7 @@ In your browser, on that device, nowhere else. They do not sync, they do not upl
 All one-click buttons in the app.
 
 - JSON download - the full coaster as a file, **even if you have only placed a station or are still building**. An unfinished build downloads as a draft JSON and imports as an open, editable track. Complete coasters use the established format; import also accepts the older v0 raw node array format.
-- Copy Share Link - the coaster is encoded into the page URL hash, after the `#c=`. Send the link, the other person opens it and gets that coaster. The data is in the link itself, not on a server. Long link? Yes. That is the trade.
+- **Share** in the closed-circuit guide copies a URL with the coaster encoded after `#c=`. The recipient gets an editable, unsaved copy; opening it does not change their library or existing autosave. If a link is invalid or too large, nothing is imported. For unfinished drafts or tracks too large to link, use JSON export.
 - NL2 CSV export - one row per track sample, with position and up vectors. That is the spline data a NoLimits 2-style importer needs. If you want to take a SomeLimits layout into that world, this is the bridge.
 - CSV import - a CSV in that same position-plus-up layout turns back into nodes you can edit here. The bridge runs both ways.
 - PNG screenshot - a still of the current 3D view. For showing off, not for rebuilding from.
