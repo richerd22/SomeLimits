@@ -23,6 +23,19 @@ assert.equal(fresh.slowestCruiseV,Infinity);
 assert.equal(fresh.slowestCruiseM,null);
 assert.match(lapInsight(fresh),/completed without a minimum-speed rescue/);
 
+const muteStart=script.indexOf('function silenceRideAudio()');
+const muteEnd=script.indexOf('function poseAudio(',muteStart);
+const modeStart=script.indexOf('function setMode(m)');
+const modeEnd=script.indexOf("$('btnRide').addEventListener",modeStart);
+assert.ok(muteStart>=0&&muteEnd>muteStart&&modeStart>=0&&modeEnd>modeStart);
+assert.match(script.slice(modeStart,modeEnd),/if \(m === 'edit'\) \{[^}]*silenceRideAudio\(\);/);
+const fades=[];
+const gain=name=>({gain:{setTargetAtTime:(...args)=>fades.push([name,...args])}});
+new Function('AC','windGain','brakeGain',script.slice(muteStart,muteEnd)+'\nsilenceRideAudio();')(
+  {currentTime:12},gain('wind'),gain('manual brake hiss'));
+assert.deepEqual(fades,[['wind',0,12,0.08],['manual brake hiss',0,12,0.08]]);
+console.log('PASS edit mode fades both wind and manual brake hiss');
+
 // A flat circuit has no tire-drive mode in the restored core. Once it has
 // left the station, the diagnostics must honestly report the speed floor.
 const flatNodes=[
