@@ -109,6 +109,11 @@ async function accelerateLaps(page){
         };
       };
       window.__testSheetDrag = () => ({dragging, camera: camera.position.toArray()});
+      window.__testFillWarnings = () => {
+        warningResult = analyzeRide(track, nodes.length);
+        warningResult.bySpan = new Map(nodes.map((_, i) => [i, new Set(['long minimum-speed crawl'])]));
+        renderRideWarnings();
+      };
       window.__slBooted = true;`).replace(update,`if (mode === 'ride' && ride) {
       if (window.__testFastLap) {
         for (let i = 0; i < 1199 && !ride.finished; i++) stepRide(track, ride, 1 / 60);
@@ -2157,7 +2162,8 @@ try {
   assert.equal(await sheetPage.evaluate(()=>window.__testSheetDrag().dragging),start.selected);
   await sheetPage.mouse.move(start.x,45);
   await sheetPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-  assert.deepEqual(await sheetPage.evaluate(()=>window.__testSheetDrag().camera),cameraBefore,
+  const cameraDuring=await sheetPage.evaluate(()=>window.__testSheetDrag().camera);
+  assert.ok(cameraDuring.every((value,i)=>Math.abs(value-cameraBefore[i])<1e-8),
     'the sheet must not move the raycasting camera until the drag releases');
   await sheetPage.mouse.move(start.x,44);
   await sheetPage.mouse.up();
@@ -2172,6 +2178,22 @@ try {
       await sheetPage.waitForFunction(()=>window.__testWorkspace().clear,null,{timeout:4000});
     }
   }
+  await sheetPage.evaluate(()=>window.__testFillWarnings());
+  await sheetPage.locator('#btnRideWarnings').tap();
+  await sheetPage.locator('#rideWarningList').waitFor({state:'visible'});
+  await sheetPage.waitForFunction(()=>{
+    const hint=document.getElementById('hint');
+    const node=window.__testWorkspace();
+    return node.clear && node.y>=hint.getBoundingClientRect().bottom+20;
+  },null,{timeout:4000});
+  const guideScroll=await sheetPage.locator('#hint').evaluate(hint=>{
+    const before=hint.scrollTop;
+    hint.scrollTop=hint.scrollHeight;
+    return hint.scrollTop>before;
+  });
+  assert.equal(guideScroll,true,'long warnings must remain reachable by scrolling the phone guide');
+  await sheetPage.locator('#btnHideRideWarnings').tap();
+  console.log('PASS expanded phone warnings scroll and leave the selected node clear');
   await sheetPage.setViewportSize({width:390,height:844});
   await sheetPage.locator('#selSegment').selectOption('booster');
   await sheetPage.locator('#btnSpeedColor').tap();

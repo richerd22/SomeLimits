@@ -109,8 +109,11 @@
   }
   #btnPanel{display:none}
   @media (max-width:760px) and (orientation:portrait), (max-width:900px) and (max-height:500px) and (orientation:landscape){
+    body{--phone-sheet-height:54%;--phone-sheet-inset:max(8px,env(safe-area-inset-bottom));--phone-guide-top:52px}
     #btnPanel{display:inline-block}
-    #ui{box-sizing:border-box;left:8px;right:8px;top:auto;bottom:max(8px,env(safe-area-inset-bottom));width:auto;max-height:54%;border-radius:14px;padding:0 12px 12px;overscroll-behavior:contain;scroll-padding-top:60px}
+    #ui{box-sizing:border-box;left:8px;right:8px;top:auto;bottom:var(--phone-sheet-inset);width:auto;max-height:var(--phone-sheet-height);border-radius:14px;padding:0 12px 12px;overscroll-behavior:contain;scroll-padding-top:60px}
+    #ui:not(.slim) ~ #hint{box-sizing:border-box;top:var(--phone-guide-top);max-height:calc(100% - var(--phone-sheet-height) - var(--phone-sheet-inset) - var(--phone-guide-top) - 80px);overflow:auto;overscroll-behavior:contain}
+    #ui:not(.slim) ~ #hint #rideWarningList{max-height:none;overflow:visible}
     #ui.slim{right:auto;width:140px;max-height:none;overflow:hidden;padding:8px 12px}
     #ui:not(.slim) ~ #editorDock,#ui:not(.slim) ~ #linkedPane{visibility:hidden}
     #ui.slim>*:not(h1):not(.mainrow){display:none}
@@ -121,7 +124,7 @@
     #ui:not(.slim) #btnPanel{margin-left:auto}
   }
   @media (max-width:900px) and (max-height:500px) and (orientation:landscape){
-    #ui{max-height:47%}
+    body{--phone-sheet-height:47%;--phone-guide-top:12px}
     #ui button,#ui select,#ui input[type=number]{min-height:42px}
   }
   /* thumbs are not cursors (round 12): on a coarse pointer every
@@ -3274,7 +3277,8 @@ function keepNodeAboveSheet() {
   if (!sheet.height) return;
   const hint = $('hint').getBoundingClientRect();
   const bottom = sheet.top - 28;
-  const top = Math.min(Math.max(28, hint.bottom + 24), bottom);
+  const top = Math.max(28, hint.bottom + 24);
+  if (top > bottom) return;
   camera.updateMatrixWorld();
   sheetPoint.set(node.x, node.h, node.z).project(camera);
   const x = (sheetPoint.x + 1) * innerWidth / 2;
