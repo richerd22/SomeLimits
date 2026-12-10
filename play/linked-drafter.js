@@ -117,7 +117,7 @@ export function moveAlongTangent(view, node, tangent, distance, snap = 0) {
 }
 
 export function createLinkedDrafter({
-  element,canvas,getState,onSelect,onMove,onCommit,onRestore,onPlace,onClose
+  element,canvas,getState,onSelect,onMove,onCommit,onRestore,onPlace,onClose,segmentColor=()=>'#82b8d4'
 }) {
   const ctx=canvas.getContext('2d',{alpha:false});
   if (!ctx) return {refresh(){},resetFraming(){},syncMode(){},setVisible(){},getView(){return 'top';}};
@@ -218,12 +218,19 @@ export function createLinkedDrafter({
     const vp=viewport(),spacing=drawGrid(w,h,vp);
     const map=n=>planeToCanvas(vp,planePoint(view,n),w,h);
     if(s.track?.samples?.length){
-      ctx.strokeStyle='#82b8d4';ctx.lineWidth=2.25;
-      ctx.beginPath();
-      s.track.samples.forEach((sm,i)=>{
-        const p=map(sm.pos);
-        if(!i)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
-      });
+      const {samples}=s.track;
+      ctx.lineWidth=2.25;
+      let previous=map(samples[0].pos), color=null;
+      for(let i=1;i<samples.length;i++){
+        const nextColor=segmentColor(samples[i-1]);
+        if(nextColor!==color){
+          if(color!==null)ctx.stroke();
+          ctx.strokeStyle=color=nextColor;
+          ctx.beginPath();ctx.moveTo(previous.x,previous.y);
+        }
+        previous=map(samples[i].pos);
+        ctx.lineTo(previous.x,previous.y);
+      }
       ctx.stroke();
     } else if(s.nodes.length>1){
       ctx.strokeStyle='#82b8d4';ctx.lineWidth=1.5;
