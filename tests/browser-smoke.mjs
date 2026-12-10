@@ -187,7 +187,7 @@ try {
   assert.match(await step(),/TEST RIDE/);
   assert.equal(await rideButton.isEnabled(),true);
   assert.equal(await guide.locator('#selSegment').inputValue(),'auto');
-  await guide.locator('#btnNextNode').click();
+  await guide.keyboard.press(']');
   assert.equal(starter.nodes[1].lift,true,'Starter has a legacy force flag on the nearly level span');
   assert.equal(await guide.locator('#selSegment').inputValue(),'lift','legacy forced lift is editable');
   await guide.locator('#selSegment').selectOption('auto');
@@ -196,7 +196,7 @@ try {
     'Auto clears the legacy force on only the selected outgoing span');
   await guide.locator('#btnUndo').click();
   assert.deepEqual(await guideState(),starter);
-  await guide.locator('#btnPrevNode').click();
+  await guide.keyboard.press('[');
   console.log('PASS Auto clears only the selected legacy lift; Undo restores it exactly');
   await finishBrowserLap(guide);
   await guide.locator('#btnLapEdit').click();
