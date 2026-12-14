@@ -88,16 +88,17 @@ const resetStart=script.indexOf('function resetLapState() {');
 const resetEnd=script.indexOf('function startRide()',resetStart);
 assert.ok(resetStart>=0&&resetEnd>resetStart);
 const gHist=[{v:1.3,l:0.6},{v:-0.2,l:2.1}];
-const harness=new Function('createRide','track','gHist',
+const harness=new Function('createRide','track','gHist','liftSpeed',
   'let ride={badOldState:true}; let lapShown=true;\n'+
   script.slice(resetStart,resetEnd)+
   '\nreturn {resetLapState, state:()=>({ride,lapShown})};'
-)(createRide,track,gHist);
+)(createRide,track,gHist,14);
 harness.resetLapState();
 const newState=harness.state();
 assert.equal(newState.lapShown,false);
 assert.equal(newState.ride.badOldState,undefined);
 assert.equal(newState.ride.assistSeconds,0);
+assert.equal(newState.ride.liftSpeed,14);
 assert.equal(gHist.length,0,'G-force trace from last lap must be cleared');
 assert.ok(script.includes("$('btnRestart').addEventListener('click', resetLapState)"));
 assert.ok(script.includes("$('btnLapAgain').addEventListener('click', () => { $('lapScreen').classList.remove('open'); resetLapState();"));

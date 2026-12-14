@@ -17,8 +17,8 @@ SomeLimits is a static browser app, not a backend or a bundled JavaScript projec
 
 - Between `/* === CORE START === */` and `/* === CORE END === */` in `play/index.html`: presets, sanitizers, spline/bank/track math, `computeTrack`, `createRide`, `stepRide`, ride stats, and file/share codecs. The physics test executes this exact section with pinned Three.js and no DOM. Compare its bytes to the base for changes that don't need to touch it.
 - Outside CORE: cameras, drag interpretation, gizmos, terrain, scene rebuilds, UI, history, persistence, audio and integrations. `queueTrackPreview` coalesces gesture updates; the completed edit rebuilds and commits once. For disposal and storage details see [editor runtime](wiki/editor-runtime.md).
-- A fresh editor opens the blank 3D plot unless a draft, saved coaster, or share link restores one. Place the station and points, drag height and bank on the point, close the circuit, ride. A rise of at least 8 m between consecutive points automatically adds a chain; bank blends locally. A preset is a shortcut, not a prerequisite.
-- **Workshop** is one optional door for TOP/SIDE/FRONT orthographic drafting, linked 2D, snapping, tangent controls and dimensions. It starts closed on load. Drawing preferences aren't geometry or ride settings. Keep basic building usable without opening it.
+- The editor opens in TOP, with SIDE and 3D one click away. A draft, saved coaster, or share link can restore the plot. Place the station and points, shape height and bank, close the circuit, ride. A rise of at least 8 m between consecutive points automatically adds a chain; bank blends locally. A preset is a shortcut, not a prerequisite.
+- **Workshop** is one optional door for FRONT, linked 2D, snapping, tangent controls and dimensions. It starts closed on load. Drawing preferences aren't geometry or ride settings. Keep basic building usable without opening it.
 
 ## Data ownership
 
@@ -26,6 +26,7 @@ Each control point holds `x`, `z`, `h` (metres), `bank` (degrees), and Boolean `
 
 - Autosave key `somelimits-autosave-v1`: `{name,nodes,building}`. Library key `somelimits-library-v1`: browser-only saved layouts. Use JSON export to back up a draft or move a layout between origins/devices.
 - Completed share links use `#c=` with base64url-encoded UTF-8 JSON `{name,nodes}`; no account or server fetch resolves it. The origin and full link are needed to pass the layout along. Share URLs are not private.
+- Autosave, library entries, JSON exports and share data may also store a coaster-level `liftSpeed` in m/s. A missing value uses exactly 7.0; a custom value sets the minimum speed while the chain is pulling uphill, not a maximum train speed.
 - The NL2-style CSV bridge exports sampled position/up vectors and reconstructs control points on import; use JSON for a lossless round trip. Camera, selection, undo and drafting preferences are not portable coaster data.
 
 ## Deploy and verify

@@ -26,7 +26,9 @@ The name is a dry joke: there always were some limits. We are owning them.
 
 ## Classic blueprint / elevation editor (Round 25)
 
-The default is a blank 3D plot: place, drag, close and ride. Open **Workshop** for the optional drafting tools: **TOP** for laying out turns, **SIDE** and **FRONT** for shaping climbs and drops, and **3D** for inspecting the whole coaster. The drawing views use orthographic cameras. With Workshop open, 1/2/3/4 switch views and G focuses a node; Frame Track fits the layout. In TOP, a new point on an open track retains the endpoint height, so the turn after a crest doesn't accidentally become a drop. The **+ LEVEL / LEFT / RIGHT / DROP** buttons make each choice explicit. See [the drafting design](wiki/blueprint-elevation-editor.md).
+The editor opens on the **TOP** plan. Place and drag points, use **SIDE** to shape climbs and drops, and switch to **3D** to inspect the ride. In 3D, middle-drag, right-drag or Shift-drag empty space to pan; WASD and the arrow keys also pan. **Vertical loop** extends an open track, or loads a rideable example from an empty plot. Set **lift speed (m/s)** in the coaster panel to change the chain speed; leaving it blank keeps 7 m/s.
+
+Open **Workshop** for FRONT, linked panes and precision drafting. With Workshop open, 1/2/3/4 switch views and G focuses a node; Frame Track fits the layout. In TOP, new points retain the open endpoint height. The **+ LEVEL / LEFT / RIGHT / DROP** buttons make each choice explicit. See [the drafting design](wiki/blueprint-elevation-editor.md).
 
 In the latest drafting polish, **TOP gets persistent graph paper** even on closed coasters, SIDE/FRONT get real vertical elevation grids, and scenery fades out of the way only while you're drawing. The hints now follow the view, and new mobile browser tests drag and undo actual elevated points in both elevation views. [Round 26 implementation and limitations](wiki/drafting-views-round26.md).
 
@@ -66,7 +68,7 @@ Round 41 adds precise **−T / +T** buttons beside the primary tangent control. 
 - Building is just placing points and dragging things:
   - Banking lives on the point itself (drag the blue grip around it, shift-drag, or a slider), with a local blend. No roll-node objects. On mobile, the grip adapts to zoom so it remains visually grab-able from a full-coaster view.
   - Any climb of 8 m or more between points gets a chain lift automatically, drawn on the track as a bright strip. Brakes are automatic before the station.
-  - The direct editor opens on the plot. Open Workshop for TOP/SIDE/FRONT drafting, snapping, section dimensions, tangent tools and the linked drawing.
+  - The editor opens in TOP. Open Workshop for FRONT, snapping, section dimensions, tangent tools and the linked drawing.
   - Each dragged point stays where you leave it. Neighbouring control points and banking are never silently rewritten on release; the spline handles smooth track transitions between your points.
 - The build guide leads from placing the station to closing the circuit and riding. From a blank plot you can also add an editable Starter loop and undo it in one step.
 - Ride mode with POV, chase, and orbit cameras, a live G-force HUD, and a lap summary that explains when the simulator had to assist a slow section. The train starts from rest, the minimum-speed assist keeps flat circuits moving slowly, and chain lifts run at 7 m/s.
