@@ -34,8 +34,9 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const baseURL='http://127.0.0.1:'+server.address().port+'/play/';
+const metaSDK='https://connect.facebook.net/en_US/fbevents.js';
 let browser;
-async function prepare(page){
+async function prepare(page, entryURL=baseURL){
   const requests=[],failedRequests=[];
   page.on('requestfailed',req=>failedRequests.push(req.url()+' : '+req.failure()?.errorText));
   page.on('response',resp=>{if(resp.status()>=400)failedRequests.push(resp.status()+' '+resp.url());});
@@ -61,10 +62,12 @@ async function prepare(page){
   });
   const errors=[];
   page.on('pageerror',err=>errors.push(err.message));
-  page.on('console',msg=>{if(msg.type()==='error' && !msg.text().includes('favicon'))errors.push(msg.text());});
+  await page.route(metaSDK,route=>route.abort('blockedbyclient'));
+  page.on('console',msg=>{if(msg.type()==='error' && msg.location().url!==metaSDK &&
+    !msg.text().includes('favicon'))errors.push(msg.text());});
   /* commit only means the local document was received. The real boot
      assertion below waits for all modules, scene construction and app state. */
-  await page.goto(baseURL,{waitUntil:'commit',timeout:15000});
+  await page.goto(entryURL,{waitUntil:'commit',timeout:15000});
   try {
     await page.waitForFunction(()=>window.__slBooted===true,null,{timeout:14000});
   } catch(err) {
@@ -89,7 +92,12 @@ try {
 
   const guidedDesktop=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1});
   const guide=await guidedDesktop.newPage();
-  const guideErrors=await prepare(guide);
+  const suffix='?source=smoke#anchor';
+  const guideErrors=await prepare(guide,new URL('/'+suffix,baseURL).href);
+  assert.equal(guide.url(),baseURL+suffix,'root must preserve search and hash when redirecting');
+  assert.deepEqual(await guide.evaluate(()=>window.fbq.queue.map(args=>Array.from(args))),
+    [['init','1106684958853714'],['track','PageView']]);
+  console.log('PASS root redirect and single Meta PageView queue with SDK blocked');
   const guideState=()=>guide.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')));
   const step=()=>guide.locator('#buildStep').textContent();
   const closeCircuit=guide.locator('#btnCloseCircuit');

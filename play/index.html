@@ -187,8 +187,31 @@
     #editorDock #btnFocusPoint,#editorDock #dockGuide{display:none}
   }
 </style>
+<!-- Meta PageView runs on the player, after the root redirect. -->
+<script>
+(() => {
+  if (typeof window.fbq !== 'function') {
+    const fbq = window.fbq = function () {
+      if (fbq.callMethod) fbq.callMethod.apply(fbq, arguments);
+      else fbq.queue.push(arguments);
+    };
+    window._fbq = window._fbq || fbq;
+    fbq.push = fbq;
+    fbq.loaded = true;
+    fbq.version = '2.0';
+    fbq.queue = [];
+    const sdk = document.createElement('script');
+    sdk.async = true;
+    sdk.src = 'https://connect.facebook.net/en_US/fbevents.js';
+    document.head.append(sdk);
+  }
+  window.fbq('init', '1106684958853714');
+  window.fbq('track', 'PageView');
+})();
+</script>
 </head>
 <body>
+<noscript><img hidden width="1" height="1" alt="" src="https://www.facebook.com/tr?id=1106684958853714&amp;ev=PageView&amp;noscript=1"></noscript>
 <div id="app"></div>
 
 <div id="ui" class="panel">
