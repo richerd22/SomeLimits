@@ -162,12 +162,21 @@ try {
   assert.equal((await guideState()).building,false);
   assert.equal(await closeCircuit.isVisible(),false);
   assert.match(await step(),/TEST RIDE/);
+  const editorLabel = guide.locator('#hLabel');
+  await editorLabel.waitFor({state:'visible'});
+  const beforeRide = await editorLabel.boundingBox();
   await rideButton.click();
   assert.equal(await guide.locator('#hud').isVisible(),true);
   assert.equal(await workshop.isVisible(),false);
   console.log('PASS desktop blank to first ride: 6 clicks + 1 cap drag, 0 mode choices, '+
     ((performance.now()-plotStarted)/1000).toFixed(1)+'s from blank; Workshop never opened');
+  await guide.waitForFunction(()=>document.getElementById('hudLap').textContent !== '0:00.0');
   await guide.locator('#btnExitRide').click();
+  await editorLabel.waitFor({state:'visible'});
+  const afterRide = await editorLabel.boundingBox();
+  assert.ok(Math.abs(afterRide.x-beforeRide.x)<0.5 && Math.abs(afterRide.y-beforeRide.y)<0.5,
+    'leaving POV restores the 3D editor framing instead of keeping the train camera');
+  console.log('PASS 3D editor camera restored after a POV ride');
   assert.equal(await workshop.getAttribute('aria-expanded'),'false');
   await workshop.click();
   assert.equal(await workshop.getAttribute('aria-expanded'),'true');

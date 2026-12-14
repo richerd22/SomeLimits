@@ -1042,6 +1042,7 @@ const orthoCamera = new THREE.OrthographicCamera(-80, 80, 80, -80, 0.1, 1000);
 let camera = perspectiveCamera;
 let editorView = '3d'; // separate drawing projection, never part of save/physics
 let preRideEditorView = null;
+let preRideEditorCamera = null;
 let advancedEditor = false;
 let draftingCameraStates = Object.create(null); // UI-only; never saved with coaster
 let lastZoomReadout = '';
@@ -2694,7 +2695,12 @@ function resetLapState() {
 }
 function startRide() {
   if (building) { toast('no circuit, no ride - bring the track home to the station first.'); return; }
-  if (mode === 'edit') preRideEditorView = editorView;
+  if (mode === 'edit') {
+    preRideEditorView = editorView;
+    if (editorView === '3d') preRideEditorCamera = {
+      position: camera.position.clone(), target: controls.target.clone()
+    };
+  }
   if (editorView !== '3d') setEditorView('3d'); // POV/chase always use perspective
   buildTrack();
   ensureAudio();   // born here, inside a user gesture, per browser rules
@@ -2817,7 +2823,13 @@ function setMode(m) {
   if (m === 'edit' && preRideEditorView !== null) {
     const view = preRideEditorView;
     preRideEditorView = null;
-    setEditorView(view);
+    if (view === '3d' && preRideEditorCamera) {
+      camera.position.copy(preRideEditorCamera.position);
+      controls.target.copy(preRideEditorCamera.target);
+      controls.update();
+      camera.updateMatrixWorld();
+    } else setEditorView(view);
+    preRideEditorCamera = null;
   }
 }
 $('btnRide').addEventListener('click', startRide);
