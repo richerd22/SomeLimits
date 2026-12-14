@@ -31,6 +31,6 @@ These earlier PRs are closed. The table records what superseded them and which i
 ## Known gaps
 
 - Richard marked the human audio and real-GPU checks Done. AudioContext initialization and SwiftShader smoke are separate automated checks, not substitutes for those owner checks.
-- Meta Events Manager was unavailable. The [unintercepted Chromium check](wiki/meta-pixel-verification.md#live-after-55) confirmed SDK and config delivery, but did not observe the PageView request.
+- The [unintercepted Chromium check](wiki/meta-pixel-verification.md#live-after-55) confirmed an HTTP 200 PageView beacon in headed mode; headless sent none within 10 seconds. Meta Events Manager ingestion is unverified.
 - The original `games-checkin-2026-11-27/audit-somelimits.md` was unavailable. The owner approved the Round 17 note and commit above as the substitute; don't invent findings from the missing file.
 - The measured blank-to-Ride path was automated. A returning NL1 builder's first-hand cold verdict hasn't been recorded.
