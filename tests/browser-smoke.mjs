@@ -142,6 +142,15 @@ try {
   assert.equal((await guideState()).building,false,'blank Vertical loop opens a rideable example');
   assert.ok((await guideState()).nodes.some(n=>n.h===16.5),'looper contains the inversion crest');
   await guide.locator('#btnUndo').click();
+  await guide.mouse.click(700,480);
+  const startOfLoop = await guideState();
+  assert.equal(startOfLoop.nodes.length,1,'TOP can place the station without Workshop');
+  await loopButton.click();
+  assert.equal((await guideState()).building,true,'open-track loop extends rather than replaces the draft');
+  assert.equal((await guideState()).nodes.length,11);
+  await guide.locator('#btnUndo').click();
+  assert.deepEqual(await guideState(),startOfLoop);
+  await guide.locator('#btnUndo').click();
   await perspectiveView.click();
   await guide.locator('#btnFrame').click();
   await guide.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -163,11 +172,6 @@ try {
   assert.match(await step(),/ADD POINTS/);
   assert.match(await guide.locator('#buildInstruction').textContent(),/3 more points at 3 m/);
   assert.equal(await guide.locator('#btnStarterLoop').isVisible(),false);
-  await loopButton.click();
-  assert.equal((await guideState()).building,true,'open-track loop extends rather than replaces the draft');
-  assert.equal((await guideState()).nodes.length,11);
-  await guide.locator('#btnUndo').click();
-  await guide.locator('#btnFrame').click();
   // The editor debounces newly placed ground points for 350 ms.
   await guide.mouse.click(...ground[1],{delay:400});
   await guide.mouse.click(...ground[2],{delay:400});
