@@ -558,7 +558,7 @@ try {
     const now=performance.now;
     document.querySelector('#app canvas').addEventListener('pointerup',()=>{
       performance.now=()=>200;
-      queueMicrotask(()=>{performance.now=now;});
+      setTimeout(()=>{performance.now=now;},0);
     },{capture:true,once:true});
   });
   await send('touchStart',[finger(1,195,380)]);
