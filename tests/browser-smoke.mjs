@@ -163,6 +163,7 @@ try {
   assert.equal(await closeCircuit.isVisible(),false);
   assert.match(await step(),/TEST RIDE/);
   const editorLabel = guide.locator('#hLabel');
+  await guide.waitForFunction(()=>document.getElementById('hLabel').textContent === '3.0 m');
   await editorLabel.waitFor({state:'visible'});
   const beforeRide = await editorLabel.boundingBox();
   await rideButton.click();
@@ -175,7 +176,7 @@ try {
   await editorLabel.waitFor({state:'visible'});
   const afterRide = await editorLabel.boundingBox();
   assert.ok(Math.abs(afterRide.x-beforeRide.x)<0.5 && Math.abs(afterRide.y-beforeRide.y)<0.5,
-    'leaving POV restores the 3D editor framing instead of keeping the train camera');
+    'leaving POV restores the 3D editor framing: '+JSON.stringify({beforeRide,afterRide}));
   console.log('PASS 3D editor camera restored after a POV ride');
   assert.equal(await workshop.getAttribute('aria-expanded'),'false');
   await workshop.click();
