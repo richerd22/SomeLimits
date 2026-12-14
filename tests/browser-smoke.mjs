@@ -95,6 +95,10 @@ try {
   const closeCircuit=guide.locator('#btnCloseCircuit');
   const rideButton=guide.locator('#btnRide');
   const workshop=guide.getByRole('button',{name:'Workshop',exact:true});
+  assert.equal(await guide.getByRole('textbox',{name:'coaster name',exact:true}).count(),1);
+  assert.equal(await guide.getByRole('slider',{name:'height',exact:true}).count(),1);
+  assert.equal(await guide.getByRole('slider',{name:'banking',exact:true}).count(),1);
+  console.log('PASS editor name, height and banking controls have stable accessible names');
   assert.deepEqual((await guideState()).nodes,[],'fresh load lands on the empty plot');
   assert.match(await step(),/PLACE STATION/);
   assert.equal(await closeCircuit.isVisible(),false);

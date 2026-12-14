@@ -201,7 +201,7 @@
     <button id="btnPanel">panel +</button>
   </div>
   <hr>
-  <label>coaster name</label>
+  <label for="inpName">coaster name</label>
   <input type="text" id="inpName" maxlength="60">
   <div class="row" style="margin-top:6px">
     <button id="btnNew" class="primary" style="flex:1">+ new coaster</button>
@@ -241,9 +241,9 @@
     <label>Z (m)<input id="inpNodeZ" aria-label="Selected node Z in metres" type="number" min="-150" max="150" step="0.1"></label>
   </div>
   <div class="sub" style="margin-top:4px" data-advanced>2D precision: arrow keys nudge 1m, Shift+arrow 5m, Option/Alt+arrow 0.1m. [ and ] select overlapping nodes. Select a segment's first point, then + node to refine along the real curve.</div>
-  <label>height <span id="hVal" class="val"></span></label>
+  <label for="rngH">height <span id="hVal" class="val" aria-hidden="true"></span></label>
   <input id="rngH" type="range" min="1" max="80" step="0.5">
-  <label>banking <span id="bVal" class="val"></span></label>
+  <label for="rngB">banking <span id="bVal" class="val" aria-hidden="true"></span></label>
   <input id="rngB" type="range" min="-180" max="180" step="1">
   <div class="sub" id="segInfo" style="margin-top:4px"></div>
   <div class="row" style="margin-top:4px">
