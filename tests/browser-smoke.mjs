@@ -149,6 +149,7 @@ try {
   assert.match(await step(),/CLOSE CIRCUIT/);
   assert.equal(await closeCircuit.isVisible(),true);
   assert.equal(await rideButton.isDisabled(),true);
+  await guide.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await guide.mouse.move(...cap[0]);
   await guide.mouse.down();
   await guide.mouse.move(...cap[1],{steps:5});
