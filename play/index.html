@@ -396,6 +396,8 @@
   <div class="row">
     <button id="btnStarterLoop" type="button" hidden>Starter loop</button>
     <button id="btnVerticalLoop" type="button" hidden>Vertical loop</button>
+    <button id="btnHelix" type="button" hidden>Helix</button>
+    <button id="btnCorkscrew" type="button" hidden>Corkscrew</button>
     <button id="btnCloseCircuit" class="primary" type="button" hidden>Close circuit</button>
     <button id="btnRide" class="primary" type="button">RIDE IT</button>
   </div>
@@ -571,7 +573,7 @@ function sanitizeNodes(arr) {
     z: THREE.MathUtils.clamp(+n.z, -200, 200),
     h: THREE.MathUtils.clamp(+n.h, 0.5, 120),
     bank: THREE.MathUtils.clamp(isFinite(n.bank) ? +n.bank : 0, -180, 180),
-    lift: !!n.lift, station: !!n.station
+    lift: !!n.lift, station: !!n.station, ...(n.bankAtPoint === true && {bankAtPoint:true})
   }));
   if (out.length < 4) return null;
   /* Save/share/import all use this sanitizer. Preserve the first
@@ -592,7 +594,7 @@ function sanitizeDraftNodes(arr) {
     z: THREE.MathUtils.clamp(+n.z, -200, 200),
     h: THREE.MathUtils.clamp(+n.h, 0.5, 120),
     bank: THREE.MathUtils.clamp(isFinite(n.bank) ? +n.bank : 0, -180, 180),
-    lift: !!n.lift, station: false
+    lift: !!n.lift, station: false, ...(n.bankAtPoint === true && {bankAtPoint:true})
   }));
   if (out.length) out[0].station = true;
   return out;
@@ -675,6 +677,70 @@ function recoverMissedAutoLifts(nodes, points, samples, totalLen) {
   samples[SAMPLES].lift = samples[0].lift;
 }
 
+function stabilizeClosedFrame(tans, ups, worldUp, anchoredBank) {
+  // A nearly vertical crossing can reverse the horizontal heading; keep
+  // those intentional pitch inversions, not roll accumulated on a helix.
+  const steep = tan => Math.abs(tan.y) > 0.96;
+  const anchor = tans.findIndex(tan => !steep(tan));
+  if (anchor < 0) return;
+  const bands = [];
+  for (let i = 1; i < SAMPLES; i++) {
+    if (!steep(tans[(anchor + i) % SAMPLES])) continue;
+    const start = i - 1;
+    while (i < SAMPLES && steep(tans[(anchor + i) % SAMPLES])) i++;
+    const a = tans[(anchor + start) % SAMPLES], b = tans[(anchor + i) % SAMPLES];
+    const flip = a.x * b.x + a.z * b.z < 0;
+    bands.push({start, end: i, direction: flip ? Math.sign(tans[(anchor + start + 1) % SAMPLES].y) : 0});
+  }
+  // Pair adjacent opposite poles, favoring sustained crossings over
+  // isolated reversals on a steep return or at a cusp.
+  const poles = bands.filter(band => band.direction);
+  const pairs = poles.flatMap((a, i) => {
+    const b = poles[(i + 1) % poles.length];
+    return a.direction !== b.direction ? [{
+      a, b, strength: Math.min(a.end - a.start, b.end - b.start),
+      gap: (b.start - a.end + SAMPLES) % SAMPLES
+    }] : [];
+  }).sort((a, b) => b.strength - a.strength || a.gap - b.gap);
+  const paired = new Set();
+  for (const {a, b} of pairs) {
+    if (paired.has(a) || paired.has(b)) continue;
+    paired.add(a); paired.add(b);
+  }
+  const signs = new Int8Array(SAMPLES);
+  let sign = 1, start = 0;
+  for (const band of bands) {
+    signs.fill(sign, start, band.start + 1);
+    if (paired.has(band)) sign = -sign;
+    start = band.end;
+  }
+  signs.fill(sign, start);
+  if (!anchoredBank && !signs.some((s, i) => s === 1 && ups[(anchor + i) % SAMPLES].y < -0.05)) return;
+
+  const at = i => (anchor + i) % SAMPLES;
+  const upright = (tan, s) => worldUp.clone().addScaledVector(tan, -tan.y).normalize().multiplyScalar(s);
+  for (let i = 0; i < SAMPLES; i++) {
+    if (signs[i]) ups[at(i)] = upright(tans[at(i)], signs[i]);
+  }
+  const q = new THREE.Quaternion();
+  for (const {start, end} of bands) {
+    const tail = ups[at(end)];
+    let up = ups[at(start)];
+    for (let i = start + 1; i <= end; i++) {
+      q.setFromUnitVectors(tans[at(i - 1)], tans[at(i)]);
+      up = up.clone().applyQuaternion(q).normalize();
+      if (i < end) ups[at(i)] = up;
+    }
+    const tan = tans[at(end)];
+    const twist = Math.atan2(up.clone().cross(tail).dot(tan), up.dot(tail));
+    for (let i = start + 1; i < end; i++)
+      ups[at(i)].applyAxisAngle(tans[at(i)], twist * (i - start) / (end - start));
+  }
+  const s = signs[(SAMPLES - anchor) % SAMPLES];
+  ups[SAMPLES] = s ? upright(tans[SAMPLES], s) :
+    ups[0].clone().applyQuaternion(q.setFromUnitVectors(tans[0], tans[SAMPLES]));
+}
+
 /* Build the sampled track: closed Catmull-Rom, parallel-transport
    (rotation-minimizing) frames, banking rolled on top. */
 function computeTrack(nodes) {
@@ -693,8 +759,11 @@ function computeTrack(nodes) {
      the extremes a builder can force by hand. the segment comes
      from the curve's own parameter via getUtoTmapping, never the
      node fraction - the fraction lies on uneven layouts. */
+  // Element banks follow their authored points, including after editing.
+  const localBanks = nodes.some(n => n.bankAtPoint === true) ? new Float64Array(SAMPLES + 1) : null;
   for (let i = 0; i <= SAMPLES; i++) {
     const t = curve.getUtoTmapping(i / SAMPLES);
+    if (localBanks) localBanks[i] = bankAt(nodes, t * N);
     const seg = Math.min(Math.floor(t * N), N - 1);
     const lo = Math.min(nodes[seg].h, nodes[(seg + 1) % N].h) - 1.5;
     const hi = Math.max(nodes[seg].h, nodes[(seg + 1) % N].h) + 1.5;
@@ -724,6 +793,7 @@ function computeTrack(nodes) {
   for (let i = 0; i <= SAMPLES; i++) {
     transported[i].applyAxisAngle(tans[i], seamTwist * (i / SAMPLES));
   }
+  stabilizeClosedFrame(tans, transported, worldUp, !!localBanks);
   const stIdx = Math.max(0, nodes.findIndex(n => n.station));
   const samples = [];
   let dist = 0;
@@ -738,7 +808,7 @@ function computeTrack(nodes) {
        a 'perf' change. Proven in the 2026-11-27 audit. */
     const f = (i / SAMPLES) * N;
     const i0 = Math.floor(f) % N, i1 = (i0 + 1) % N;
-    const bankDeg = bankAt(nodes, f);
+    const bankDeg = localBanks ? localBanks[i] : bankAt(nodes, f);
     const up = transported[i].clone().applyAxisAngle(tan, -THREE.MathUtils.degToRad(bankDeg)).normalize();
     const side = new THREE.Vector3().crossVectors(up, tan).normalize();
     const climb = nodes[i1].h - nodes[i0].h;
@@ -2493,6 +2563,10 @@ function syncBuildUI() {
   $('btnCloseCircuit').hidden = !closable;
   $('btnStarterLoop').hidden = !building || nodes.length > 0;
   $('btnVerticalLoop').hidden = !building;
+  for (const id of ['btnHelix', 'btnCorkscrew']) {
+    $(id).hidden = !building;
+    $(id).disabled = !nodes.length;
+  }
   $('btnRide').disabled = building;
   els.station.disabled = building;
   $('buildTools').style.display = mode === 'edit' && building ? 'block' : 'none';
@@ -2702,27 +2776,45 @@ function addStarterLoop(preset = PRESETS.oval) {
   commit();
   frameTrack();
 }
-function addVerticalLoop() {
-  if (mode !== 'edit' || !building) return;
-  if (!nodes.length) { addStarterLoop(PRESETS.loop); return; }
-  const end = nodes.at(-1), prev = nodes.at(-2);
+function trackElement(kind, end, prev) {
   let dx = prev ? end.x - prev.x : 0, dz = prev ? end.z - prev.z : -1;
   if (Math.hypot(dx, dz) < 0.1) { dx = 0; dz = -1; }
   const run = Math.hypot(dx, dz);
-  const entry = PRESETS.loop[5];
-  const loop = PRESETS.loop.slice(6, 16).map(n => {
-    const forward = entry.z - n.z, lateral = n.x - entry.x;
-    return {
-      x: end.x + (forward * dx - lateral * dz) / run,
-      z: end.z + (forward * dz + lateral * dx) / run,
-      h: Math.max(3, end.h + n.h - entry.h), bank: n.bank
-    };
+  const point = (forward, lateral, h, bank) => ({
+    x: end.x + (forward * dx - lateral * dz) / run,
+    z: end.z + (forward * dz + lateral * dx) / run,
+    h: Math.max(3, end.h + h), bank
   });
-  if (loop.some(n => Math.abs(n.x) > 150 || Math.abs(n.z) > 150 || n.h > 80)) {
-    toast('the loop needs more room - move or lower the last point.');
+  if (kind === 'loop') {
+    const entry = PRESETS.loop[5];
+    return PRESETS.loop.slice(6, 16).map(n =>
+      point(entry.z - n.z, n.x - entry.x, n.h - entry.h, n.bank));
+  }
+  const rise = end.h >= 15 ? -12 : 12;
+  const points = [];
+  for (let i = 1; i <= 12; i++) {
+    const turn = i * Math.PI / 6;
+    const bank = ((i * 30 + 180) % 360) - 180;
+    const node = kind === 'helix'
+      ? point(14 * Math.sin(turn), 14 * (1 - Math.cos(turn)), rise * i / 12, -24 * Math.sin(Math.PI * i / 12))
+      : point(36 * i / 12, 4 * Math.sin(turn), 4 * (1 - Math.cos(turn)), bank);
+    points.push({...node, bankAtPoint:true});
+  }
+  points.push(kind === 'helix' ? point(8, 0, rise, 0) : point(44, 0, 0, 0));
+  return points;
+}
+function addTrackElement(kind) {
+  if (mode !== 'edit' || !building) return;
+  if (!nodes.length) {
+    if (kind === 'loop') addStarterLoop(PRESETS.loop);
     return;
   }
-  nodes.push(...loop);
+  const points = trackElement(kind, nodes.at(-1), nodes.at(-2));
+  if (points.some(n => Math.abs(n.x) > 150 || Math.abs(n.z) > 150 || n.h > 80)) {
+    toast('the ' + kind + ' needs more room - move or lower the last point.');
+    return;
+  }
+  nodes.push(...points);
   selected = nodes.length - 1;
   buildTrack(); commit(); frameTrack();
 }
@@ -2924,7 +3016,9 @@ $('btnCloseCircuit').addEventListener('click', () => {
   if (mode === 'edit' && canClose()) closeLoop();
 });
 $('btnStarterLoop').addEventListener('click', () => addStarterLoop());
-$('btnVerticalLoop').addEventListener('click', addVerticalLoop);
+$('btnVerticalLoop').addEventListener('click', () => addTrackElement('loop'));
+$('btnHelix').addEventListener('click', () => addTrackElement('helix'));
+$('btnCorkscrew').addEventListener('click', () => addTrackElement('corkscrew'));
 $('btnView').addEventListener('click', () => { if (mode === 'ride') cycleView(); });
 $('btnEdit').addEventListener('click', () => setMode('edit'));
 $('btnRestart').addEventListener('click', resetLapState);
