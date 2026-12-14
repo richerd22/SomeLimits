@@ -6,29 +6,19 @@ This guide is also summarized in the app as the Field Manual. Press H.
 
 ## Your first coaster in five minutes
 
-This is the preset path - a complete circuit first, pulled apart second. For the blank-plot path, see "From blank" below.
+The app opens on the plot. **+ new coaster** clears it; a saved draft or circuit resumes where you left it.
 
-1. Open the app. You start on the title screen, then in the editor with a preset already loaded. It is already a complete, rideable circuit. You do not have to fix it before it works.
-2. Drag a point in **TOP** to move it across the plot. Switch to **SIDE** and drag it vertically to raise or lower it.
-3. You can also use the height slider. In **Advanced → 3D**, use the orange height cap for the same adjustment.
-4. Bank that node with the banking slider, or drag the blue banking grip in 3D. Banking runs from -180 to 180 degrees. Bank into turns to reduce sideways forces.
-5. Let go. The point stays exactly where you left it. Its neighbours and their banking values do not change behind your back. The spline between points is the smooth part.
-6. Want a lift? Just make a climb of 8 m or more between two nodes - the chain lift grows by itself, drawn as a bright strip on the track. (A checkbox on the node can force a chain onto a shorter climb; it is an override, not the way.) Your first hill cannot stall because you missed a menu.
-7. Press RIDE IT, or press R. You start at the station.
-
-If that took more than five minutes, try a preset instead and pull it apart: Classic Circuit, Oval Cruiser, Get Wild, or Looper. All four are rideable as loaded - Looper has a real vertical loop in it, built the same way you would build one.
-
-## From blank
-
-The other way in, and the one the game is really about. **+ new coaster** clears the plot to bare grid - no track, no station, nothing.
-
-1. Click the TOP drawing to place the station. Or choose **Starter loop** on a blank plot to insert a rideable oval that you can edit. Undo returns to blank.
-2. Keep clicking to add points. **TOP** keeps the last point's height; **SIDE** sets height where you click and keeps the hidden coordinate. **Advanced** reveals FRONT (also sets height), 3D (ground clicks place new draft points at 3 m), snapping, and other precision tools.
-3. Drag points in TOP to shape the route and in SIDE to make hills. A climb of 8 m or more gets a lift chain automatically, drawn as a bright strip on the track.
+1. Click the plot to place the station.
+2. Keep clicking to add points. Drag a point to move it, the orange cap to raise it, and the blue grip to bank it.
+3. A climb of 8 m or more gets a lift chain automatically, drawn as a bright strip on the track.
 4. Once you have four points, press **Close circuit** to connect back to the station. You can also click the station or its glowing ring. Brakes are added automatically before the station.
 5. Press RIDE IT, or press R.
 
 Closed the loop with no hill at all? It still rides, but slowly: a flat circuit relies on the simulator's minimum-speed assist (about 4 km/h outside the station approach), not powered track. Raise a point at least 8 m above the previous point to get a lift climb.
+
+For a shortcut, choose **Starter loop** on a blank plot (Undo returns to blank) or choose Classic Circuit, Oval Cruiser, Get Wild, or Looper in the inspector. All four presets are rideable as loaded.
+
+Open **Workshop** for drafting views, snapping, numeric coordinates, section dimensions, tangent tools and the linked drawing. TOP clicks keep the last point's height; SIDE and FRONT clicks set height and keep the hidden coordinate. Workshop starts closed on reload; its drafting preferences are retained.
 
 ## The editor
 

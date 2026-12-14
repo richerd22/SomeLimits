@@ -54,8 +54,6 @@
   #ggraph{bottom:12px;right:12px}
   #hud b{color:#C6FF00}
   #hud .big{font-size:22px}
-  #mode{top:12px;right:12px;font-size:12px;color:#8fa3b8}
-  #mode b{color:#C6FF00}
   #hint{top:12px;left:300px;right:120px;max-width:560px;margin:auto;
     display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;
     font-size:12px;color:#dfe6ee;z-index:6}
@@ -73,9 +71,6 @@
   .card p,.card li{font-size:12.5px;line-height:1.6;color:#b9c7d6}
   .card ul{margin:4px 0;padding-left:18px}
   .card code{color:#C6FF00;background:#0b0e13;padding:0 4px;border-radius:3px}
-  .logocard{background:#f4f1e8;border-radius:10px;padding:10px 6px 2px;margin-bottom:14px}
-  .logocard svg{width:100%;height:auto;display:block}
-  .bigbtn{display:block;width:100%;text-align:left;padding:10px 12px;margin:6px 0;font-size:13px}
   .libgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:10px}
   .libcard{border:1px solid #2b3644;border-radius:5px;padding:8px;background:#0d1219}
   .libcard img{width:100%;aspect-ratio:3/2;object-fit:contain;border-radius:6px;display:block;background:#0b0e13}
@@ -89,7 +84,6 @@
   @media (max-width:760px){
     #ui{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:46%}
     #hud{bottom:auto;top:52px;left:8px}
-    #mode{top:8px;right:8px}
     .card{padding:16px}
     #hint{left:8px;right:8px;top:52px;box-sizing:border-box}
     #toast{max-width:calc(100vw - 32px);box-sizing:border-box;
@@ -111,7 +105,6 @@
   @media (pointer: coarse){
     body,button,input,select,textarea{touch-action:manipulation}
     button{padding:10px 12px;min-height:42px;font-size:13px}
-    .bigbtn{padding:14px 12px;min-height:48px}
     .hudbtn{padding:9px 10px;min-height:38px;font-size:12px}
     .libcard button{padding:8px 10px;min-height:38px}
     input[type=text]{padding:10px 8px;font-size:14px}
@@ -132,9 +125,10 @@
   }
   #editorDock .docktitle{font-size:10px;color:#90a4b8;letter-spacing:.09em;margin:2px 0 5px}
   #editorDock .dockrow{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
-  body:not(.advanced) #editorDock .viewrow{grid-template-columns:repeat(2,1fr)}
   #editorDock #btnAdvanced{width:100%;margin-top:6px}
   #editorDock button{min-width:0;margin:0;padding:8px 3px;font-size:11px;white-space:nowrap}
+  body:not(.advanced) #editorDock{top:12px;bottom:auto;width:auto;padding:0;background:none;border:0}
+  body:not(.advanced) #editorDock #btnAdvanced{margin:0;padding:8px 12px}
   #editorDock button[aria-pressed=true]{background:#C6FF00;color:#101408;border-color:#C6FF00;font-weight:700}
   #editorDock #buildTools{margin-top:10px;padding-top:8px;border-top:1px solid #2b3644}
   #editorDock #dockGuide{font-size:10.5px;color:#adc0d0;line-height:1.4;margin-top:7px}
@@ -292,9 +286,8 @@
   <div class="sub" id="saveMsg" style="margin-top:6px"></div>
   <hr>
   <div class="sub">
-    When extending a draft, <b>TOP</b> keeps the last point's height, <b>SIDE/FRONT</b> use the height you click, and <b>3D</b> ground clicks place points at 3 m.
-    Drag points in TOP or SIDE to shape the track and use the banking slider to roll it. On completed track, double-click the rail to insert a point.
-    <span data-advanced>In 3D, drag a point sideways to move it or up/down to raise it. Use the orange height cap or blue banking grip for a dedicated handle.</span>
+    Drag points to shape the track. The orange cap sets height and the blue grip sets bank.
+    <span data-advanced>TOP keeps the last point's height; SIDE and FRONT use the height you click.</span>
     See <b>MANUAL</b> for controls and shortcuts.
   </div>
 </div>
@@ -311,22 +304,21 @@
   <div class="sub" style="margin-bottom:4px">G-FORCE&nbsp; <span style="color:#C6FF00">- vertical</span>&nbsp; <span style="color:#ff9a3c">- lateral</span></div>
   <canvas id="ggraphCv" width="248" height="104"></canvas>
 </div>
-<div id="mode" class="panel">mode: <b id="modeTxt">EDIT</b></div>
 <div id="editorDock" aria-label="Coaster editor views and build actions">
-  <div class="docktitle">EDITOR VIEW</div>
-  <div class="dockrow viewrow" role="group" aria-label="Choose drawing view">
+  <div class="docktitle" data-advanced>EDITOR VIEW</div>
+  <div class="dockrow viewrow" role="group" aria-label="Choose drawing view" data-advanced>
     <button type="button" data-editor-view="top" aria-pressed="false" title="Blueprint plan: drag nodes in X/Z">TOP</button>
     <button type="button" data-editor-view="side" aria-pressed="false" title="Side elevation: drag nodes along X and height">SIDE</button>
-    <button type="button" data-editor-view="front" data-advanced aria-pressed="false" title="Front elevation: drag nodes along Z and height">FRONT</button>
-    <button type="button" data-editor-view="3d" data-advanced aria-pressed="true" title="Free-orbit 3D inspection">3D</button>
+    <button type="button" data-editor-view="front" aria-pressed="false" title="Front elevation: drag nodes along Z and height">FRONT</button>
+    <button type="button" data-editor-view="3d" aria-pressed="true" title="Free-orbit 3D inspection">3D</button>
   </div>
-  <div class="viewnav" role="group" aria-label="Drawing navigation">
+  <div class="viewnav" role="group" aria-label="Drawing navigation" data-advanced>
     <button type="button" id="btnZoomOut" aria-label="Zoom out">−</button>
     <button type="button" id="btnFrameView" title="Fit the whole coaster in this view">FIT</button>
     <button type="button" id="btnZoomIn" aria-label="Zoom in">+</button>
     <span id="zoomReadout">3D</span>
   </div>
-  <button type="button" id="btnAdvanced" aria-expanded="false">Advanced</button>
+  <button type="button" id="btnAdvanced" aria-expanded="false">Workshop</button>
   <div class="snaprow" data-advanced>
     <button type="button" id="btnGridSnap" title="Cycle snapping off, 1m, or 5m; only affects 2D authoring">snap: off</button>
     <span id="draftMeasure" aria-live="off"></span>
@@ -337,7 +329,7 @@
     <button type="button" class="tangentNudge" id="btnPrimaryTangentForward" aria-label="Move selected node forward along rail tangent" title="Move selected node 1m forward along rail tangent; Shift-click for 5m">+T</button>
   </div>
   <button type="button" id="btnFocusPoint" title="Zoom toward the selected point" data-advanced>focus selected node</button>
-  <div id="buildTools" style="display:none">
+  <div id="buildTools" style="display:none" data-advanced>
     <div class="docktitle">BUILD FROM THE END</div>
     <div class="dockrow">
       <button type="button" id="btnContinue" title="Add 14 m of level track at the current height">+ LEVEL</button>
@@ -346,8 +338,8 @@
       <button type="button" id="btnMakeDrop" title="Continue downward by up to 20 metres">↓ DROP</button>
     </div>
   </div>
-  <div id="dockGuide">3D: drag empty space to orbit, right-drag to pan, scroll to zoom.</div>
-  <div id="trackLegend" class="sub">Auto lift: climbs of 8 m+<br>Auto brakes: before the station</div>
+  <div id="dockGuide" data-advanced>3D: drag empty space to orbit, right-drag to pan, scroll to zoom.</div>
+  <div id="trackLegend" class="sub" data-advanced>Auto lift: climbs of 8 m+<br>Auto brakes: before the station</div>
 </div>
 <section id="linkedPane" role="region" aria-label="Linked editable two dimensional coaster view">
   <header>
@@ -373,7 +365,7 @@
   <div id="linkedResize" role="separator" tabindex="0" aria-label="Resize linked drawing pane" title="Drag to resize the linked drawing"></div>
 </section>
 <div id="hint" class="panel" aria-label="Build guide">
-  <div role="status"><b id="buildStep"></b><span id="buildInstruction"></span></div>
+  <div role="status"><b id="buildStep" data-advanced></b><span id="buildInstruction"></span></div>
   <div class="row">
     <button id="btnStarterLoop" type="button" hidden>Starter loop</button>
     <button id="btnCloseCircuit" class="primary" type="button" hidden>Close circuit</button>
@@ -382,54 +374,6 @@
 </div>
 <div id="toast"></div>
 <div id="hLabel"></div>
-
-<div id="titleScreen" class="overlay open">
-  <div class="card">
-    <div class="logocard">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 360" role="img" aria-label="SomeLimits logo">
-        <rect width="900" height="360" fill="#f4f1e8"/>
-        <g fill="none" stroke="#2b5aa6" stroke-linecap="round">
-          <path d="M150 292 C 96 250, 84 176, 108 118 C 126 74, 158 52, 178 52 C 198 52, 224 78, 236 122 C 252 180, 238 252, 190 292" stroke-width="13"/>
-          <path d="M150 292 C 110 254, 100 188, 120 134 C 134 96, 160 76, 178 76 C 196 76, 216 98, 226 136 C 240 186, 228 250, 190 292" stroke-width="5" opacity="0.55"/>
-        </g>
-        <g stroke="#2b5aa6" stroke-width="5" opacity="0.8">
-          <line x1="168" y1="60" x2="188" y2="60"/><line x1="128" y1="112" x2="146" y2="124"/>
-          <line x1="238" y1="150" x2="218" y2="146"/><line x1="104" y1="196" x2="124" y2="198"/>
-          <line x1="238" y1="226" x2="218" y2="222"/><line x1="128" y1="262" x2="146" y2="252"/>
-          <line x1="212" y1="266" x2="198" y2="254"/>
-        </g>
-        <line x1="60" y1="296" x2="290" y2="296" stroke="#1c2733" stroke-width="7" stroke-linecap="round"/>
-        <g fill="#e8720c">
-          <rect x="146" y="34" width="26" height="13" rx="4"/>
-          <rect x="176" y="30" width="26" height="13" rx="4"/>
-          <rect x="206" y="38" width="26" height="13" rx="4" transform="rotate(18 219 44)"/>
-        </g>
-        <text x="322" y="186" font-family="'Arial Black', Arial, Helvetica, sans-serif" font-size="92" font-weight="900" letter-spacing="-2">
-          <tspan fill="#5b6b7a">Some</tspan><tspan fill="#1c2733">Limits</tspan>
-        </text>
-        <text x="326" y="238" font-family="'Courier New', Courier, monospace" font-size="25" letter-spacing="3" fill="#1c2733">A COASTER SIM WITH SOME LIMITS</text>
-        <text x="326" y="272" font-family="'Courier New', Courier, monospace" font-size="16" letter-spacing="2" fill="#5b6b7a">THERE ALWAYS WERE. WE'RE OWNING IT.</text>
-      </svg>
-    </div>
-    <p>build a full coaster - station, lift, drops, banked turns, the whole circuit -
-    then ride it. place points, drag things, the track stays smooth because it's one
-    spline, not pieces. no accounts, no keys, no tutorial. like it used to feel.</p>
-    <button class="bigbtn primary" id="btnStartNew">-&gt; + new coaster</button>
-    <button class="bigbtn" id="btnStartBuild">-&gt; continue: classic circuit</button>
-    <button class="bigbtn" id="btnStartRide">-&gt; ride the current coaster</button>
-    <button class="bigbtn" id="btnStartLibrary">-&gt; my saved coasters</button>
-    <p class="sub" style="margin-top:10px">stuck on a coaster you don't want? <b style="color:#dfe6ee">new coaster</b> clears the plot to bare grid - station first, then your points, then close the loop - and wipes its undo history, so undo can't drag the old one back. "continue" just opens whatever is autosaved. the presets stay instant, for days when building from nothing sounds like homework.</p>
-    <div class="row" style="margin-top:8px">
-      <span class="sub" style="margin-right:4px">start from a preset:</span>
-      <button data-preset="classic">classic circuit</button>
-      <button data-preset="oval">oval cruiser</button>
-      <button data-preset="wild">get wild</button>
-      <button data-preset="loop">looper</button>
-    </div>
-    <p class="sub" style="margin-top:12px">some limits, honestly: your saves live in this browser only.
-    there's no park, no scenery designer, no online anything. the coaster is the whole game.</p>
-  </div>
-</div>
 
 <div id="libraryScreen" class="overlay">
   <div class="card" style="max-width:760px">
@@ -471,9 +415,9 @@
     <p class="sub">the full wiki lives in the repo under <code>/wiki</code>. this is the page you actually need.</p>
     <h3>your first coaster in five minutes</h3>
     <ul>
-      <li><b>New coaster</b> opens a blank TOP drawing. Click to place your station and add at least three more points, then press <b>Close circuit</b>. Or press <b>Starter loop</b> on a blank plot for a circuit you can edit and ride right away; Undo takes you back to blank.</li>
-      <li><b>TOP</b> clicks keep the last point's height. <b>SIDE</b> clicks set height and keep the hidden coordinate; drag points in SIDE to make hills. <b>Advanced</b> reveals FRONT, 3D and precision tools. FRONT also sets height; 3D ground clicks in a draft place points at 3 m. In 3D, drag a lime point sideways to move it or up/down to raise it; the orange cap and height slider let you change height directly.</li>
-      <li>climbs of 8 m or more get a chain automatically (the bright strip on the track). Advanced lets you force a chain after a point. Brakes are automatic before the station. A flat circuit still runs, but slowly: it relies on the simulator's minimum-speed assist.</li>
+      <li>Click the plot to place your station and at least three more points, then press <b>Close circuit</b>. <b>Starter loop</b> is an optional shortcut; Undo takes you back to blank.</li>
+      <li>Drag points to shape the route and use their orange caps to raise or lower them. Open <b>Workshop</b> for TOP, SIDE and FRONT drafting and precision tools.</li>
+      <li>climbs of 8 m or more get a chain automatically (the bright strip on the track). Workshop lets you force a chain after a point. Brakes are automatic before the station. A flat circuit still runs, but slowly: it relies on the simulator's minimum-speed assist.</li>
       <li>on a closed circuit, <b>double-click</b> the rail to insert a point, or click empty TOP/3D ground to insert a point into the closest section. Banking past +/-90 degrees rolls the train over - rolls are banking, loops are shapes (next section).</li>
       <li><b>drag the blue grip</b> around the selected node to bank it - the grip rides a ring around the point on the end of a bar, sitting wherever the current bank has rolled it; pull it around and the track rolls with your hand, degrees floating by the point. <b>shift-drag</b> (or right-drag) a node sideways does the same thing the old way, and the slider drives the same number; all three stay in sync.</li>
       <li>the point stays where you drag it. the neighbours and their banking do not shift when you let go. the track between points is smoothed by the spline, not by moving your points behind your back.</li>
@@ -513,7 +457,7 @@
 </div>
 <script>
 /* CDN watchdog: the module below is the whole game, and if the
-   Three.js CDN import fails it fails silently - title screen up,
+   Three.js CDN import fails it fails silently - empty screen,
    every button dead, no explanation. This plain script is not a
    module and needs nothing from the network, so it can say so.
    The module sets window.__slBooted when boot() finishes; if that
@@ -1006,8 +950,8 @@ function decodeCoaster(str) {
 /* ================================================================
    APP - rendering, editor, ride, library, exports
    ================================================================ */
-let nodes = structuredClone(PRESETS.classic);
-let trackName = 'classic circuit';
+let nodes = [];
+let trackName = 'new coaster';
 let selected = 0;
 let mode = 'edit';           // 'edit' | 'ride'
 let viewMode = 'pov';        // 'pov' | 'chase' | 'orbit'
@@ -1018,7 +962,7 @@ let track = null;            // result of computeTrack(nodes)
    computeOpenTrack renders the strip, ground clicks extend it,
    and RIDE IT stays locked. closing the loop turns it off and
    the normal game takes over completely. */
-let building = false;
+let building = true;
 let linkedPane = null;
 let hoverPt = null;          // ground point under the cursor (snap-ring hover)
 const CLOSE_R = 9;           // snap radius (m) around the station entry.
@@ -1098,9 +1042,7 @@ const orthoCamera = new THREE.OrthographicCamera(-80, 80, 80, -80, 0.1, 1000);
 let camera = perspectiveCamera;
 let editorView = '3d'; // separate drawing projection, never part of save/physics
 let preRideEditorView = null;
-const ADVANCED_KEY = 'somelimits-advanced-editor-v1';
 let advancedEditor = false;
-try { advancedEditor = localStorage.getItem(ADVANCED_KEY) === '1'; } catch {}
 let draftingCameraStates = Object.create(null); // UI-only; never saved with coaster
 let lastZoomReadout = '';
 /* Editor-only preference: never inserted into nodes, history snapshots,
@@ -2859,7 +2801,6 @@ function drawGraph() {
 
 function setMode(m) {
   mode = m;
-  $('modeTxt').textContent = m.toUpperCase();
   $('hud').style.display = m === 'ride' ? 'block' : 'none';
   $('ggraph').style.display = m === 'ride' ? 'block' : 'none';
   $('hint').style.display = m === 'edit' ? '' : 'none';
@@ -3036,12 +2977,6 @@ function undo() {
   else toast('nothing to undo - this is the coaster you started with.');
 }
 function redo() { if (hIndex < history.length - 1) { hIndex++; applyState(history[hIndex]); syncHistoryButtons(); } }
-/* the title screen's second button names what "continue" reopens,
-   so nobody has to guess which coaster is waiting behind it. */
-function refreshContinue() {
-  const b = $('btnStartBuild');
-  if (b) b.textContent = '-> continue: ' + trackName;
-}
 function syncHistoryButtons() {
   $('btnUndo').disabled = hIndex <= 0;
   $('btnRedo').disabled = hIndex >= history.length - 1;
@@ -3089,7 +3024,6 @@ function syncPanel() {
   syncPrimaryTangentAvailability();
   const n = nodes[selected];
   els.name.value = trackName;
-  refreshContinue();
   /* An empty draft is a real document, but it has no node to edit.
      Don't leave a previous coaster's height/bank/checkboxes active. */
   els.h.disabled = els.b.disabled = els.lift.disabled = !n;
@@ -3168,7 +3102,7 @@ els.station.addEventListener('change', () => {
   }
   if (assignStation(nodes, selected, true)) { buildTrack(); commit(); }
 });
-els.name.addEventListener('change', () => { trackName = els.name.value.trim() || 'untitled coaster'; refreshContinue(); commit(); });
+els.name.addEventListener('change', () => { trackName = els.name.value.trim() || 'untitled coaster'; commit(); });
 
 /* Extension is relative to the end, not the dirt below it.
    A lift crest needs a level continuation first; choose DROP intentionally. */
@@ -3463,7 +3397,6 @@ document.querySelectorAll('[data-preset]').forEach(btn => btn.addEventListener('
   building = false;
   trackName = PRESET_NAMES[btn.dataset.preset] || btn.dataset.preset;
   selected = 0; buildTrack(); resetHistory(); frameTrack();
-  $('titleScreen').classList.remove('open');
   toast('preset loaded: ' + trackName + '. now make it yours.');
 }));
 
@@ -3475,7 +3408,7 @@ document.querySelectorAll('[data-preset]').forEach(btn => btn.addEventListener('
    blank plot, building state on, station first. presets are the
    instant-track path; this button is the build-it path. */
 /* the two-click guard: when there are edits to lose, the first click
-   arms BOTH new buttons ("sure? click again...") and the second one
+   arms the New button ("sure? click again...") and the second one
    inside ~6s does it. this used to be a native confirm() - which
    dialog-less contexts (sandboxed frames, app webviews) silently
    answer "false" to, leaving the button looking flat-out dead right
@@ -3488,26 +3421,25 @@ function newDocument() {
     if (performance.now() > newArmUntil) {
       newArmUntil = performance.now() + 6000;
       const label = 'sure? click again - replaces "' + trackName + '"';
-      $('btnNew').textContent = label; $('btnStartNew').textContent = label;
+      $('btnNew').textContent = label;
       toast('one more click starts the new coaster - "' + trackName + '" and its undo history go away (library saves stay).', 6000);
       setTimeout(() => {
         if (performance.now() >= newArmUntil) {
-          $('btnNew').textContent = '+ new coaster'; $('btnStartNew').textContent = '-> + new coaster';
+          $('btnNew').textContent = '+ new coaster';
         }
       }, 6100);
       return;
     }
     newArmUntil = 0;
-    $('btnNew').textContent = '+ new coaster'; $('btnStartNew').textContent = '-> + new coaster';
+    $('btnNew').textContent = '+ new coaster';
   }
   nodes = [];
   building = true;
   trackName = 'new coaster';
   selected = 0;
   setMode('edit');
-  setEditorView('top'); // new coaster opens as a blueprint, not a free-orbit puzzle
+  setEditorView(advancedEditor ? 'top' : '3d');
   buildTrack(); resetHistory(); framePlot();
-  $('titleScreen').classList.remove('open');
   toast('blank plot - the grid, the dirt, nothing else. click the ground to place your station.', 3600);
 }
 $('btnNew').addEventListener('click', newDocument);
@@ -4253,7 +4185,6 @@ function renderLib() {
 $('btnSaveLib').addEventListener('click', saveToLibrary);
 $('btnLibSaveCurrent').addEventListener('click', () => { saveToLibrary(); renderLib(); });
 $('btnLibrary').addEventListener('click', () => { renderLib(); $('libraryScreen').classList.add('open'); });
-$('btnStartLibrary').addEventListener('click', () => { $('titleScreen').classList.remove('open'); renderLib(); $('libraryScreen').classList.add('open'); });
 $('btnLibClose').addEventListener('click', () => $('libraryScreen').classList.remove('open'));
 
 /* ---------------- exports ---------------- */
@@ -4320,9 +4251,6 @@ $('fileImp').addEventListener('change', e => {
 });
 
 /* ---------------- overlays + keys ---------------- */
-$('btnStartNew').addEventListener('click', newDocument);
-$('btnStartBuild').addEventListener('click', () => $('titleScreen').classList.remove('open'));
-$('btnStartRide').addEventListener('click', () => { $('titleScreen').classList.remove('open'); startRide(); });
 $('btnManual').addEventListener('click', () => $('manualScreen').classList.add('open'));
 $('btnManualClose').addEventListener('click', () => $('manualScreen').classList.remove('open'));
 addEventListener('keydown', e => {
@@ -4333,7 +4261,7 @@ addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveToLibrary(); return; }
   if (e.key === 'Escape') {
     if (mode === 'ride') setMode('edit');
-    document.querySelectorAll('.overlay.open').forEach(o => { if (o.id !== 'titleScreen') o.classList.remove('open'); });
+    document.querySelectorAll('.overlay.open').forEach(o => o.classList.remove('open'));
   }
   if (mode === 'ride' && (e.key === 'c' || e.key === 'C')) cycleView();
   if (mode === 'edit') {
@@ -4344,20 +4272,20 @@ addEventListener('keydown', e => {
     if (advancedEditor && (e.key === 't' || e.key === 'T') && editorView !== '3d' && !document.querySelector('.overlay.open')) {
       e.preventDefault(); setPrimaryTangentLocked(!primaryTangentLocked,true);
     }
-    if (e.key === '[' || e.key === ']') {
+    if (advancedEditor && (e.key === '[' || e.key === ']')) {
       if (!document.querySelector('.overlay.open')) {
         e.preventDefault(); stepSelectedNode(e.key === '[' ? -1 : 1);
       }
     }
-    if (e.key.startsWith('Arrow') && editorView !== '3d' && !document.querySelector('.overlay.open')) {
+    if (advancedEditor && e.key.startsWith('Arrow') && editorView !== '3d' && !document.querySelector('.overlay.open')) {
       e.preventDefault();
       nudgeSelectedNode(e.key, e.altKey ? .1 : e.shiftKey ? 5 : 1);
     }
-    if (e.key === '1') setEditorView('top');
-    if (e.key === '2') setEditorView('side');
+    if (advancedEditor && e.key === '1') setEditorView('top');
+    if (advancedEditor && e.key === '2') setEditorView('side');
     if (advancedEditor && e.key === '3') setEditorView('front');
     if (advancedEditor && e.key === '4') setEditorView('3d');
-    if (e.key === 'g' || e.key === 'G') focusSelectedNode();
+    if (advancedEditor && (e.key === 'g' || e.key === 'G')) focusSelectedNode();
     if (e.key === 'Delete' || e.key === 'Backspace') deleteNode();
     if (e.key === 'l' || e.key === 'L') { renderLib(); $('libraryScreen').classList.add('open'); }
     if (e.key === 'h' || e.key === 'H') $('manualScreen').classList.add('open');
@@ -4523,10 +4451,9 @@ function syncAdvancedEditor() {
 $('btnAdvanced').addEventListener('click', () => {
   if (mode !== 'edit') return;
   advancedEditor = !advancedEditor;
-  try { localStorage.setItem(ADVANCED_KEY, advancedEditor ? '1' : '0'); } catch {}
   syncAdvancedEditor();
   hideDraftPreview();
-  if (!advancedEditor && (editorView === '3d' || editorView === 'front')) setEditorView('top');
+  if (!advancedEditor) setEditorView('3d');
 });
 
 /* ---------------- boot + main loop ---------------- */
@@ -4535,8 +4462,8 @@ $('btnAdvanced').addEventListener('click', () => {
   if (location.hash.startsWith('#c=')) shared = decodeCoaster(location.hash.slice(3));
   if (shared) {
     trackName = shared.name; nodes = shared.nodes;
+    building = false;
     toast('a shared coaster rolled in: "' + trackName + '". it is yours now.');
-    $('titleScreen').classList.remove('open');
   } else {
     try {
       const auto = JSON.parse(localStorage.getItem('somelimits-autosave-v1'));
@@ -4549,12 +4476,11 @@ $('btnAdvanced').addEventListener('click', () => {
         nodes = sanitizeDraftNodes(auto.nodes);
         building = true;
         trackName = String(auto.name || 'untitled coaster');
-      } else if (auto && sanitizeNodes(auto.nodes)) { trackName = String(auto.name || 'untitled coaster'); nodes = sanitizeNodes(auto.nodes); }
+      } else if (auto && sanitizeNodes(auto.nodes)) { trackName = String(auto.name || 'untitled coaster'); nodes = sanitizeNodes(auto.nodes); building = false; }
     } catch {}
   }
   selected = Math.max(0, nodes.findIndex(n => n.station));
   syncAdvancedEditor();
-  if (!advancedEditor) setEditorView('top');
   buildTrack();
   commit();
   frameTrack();

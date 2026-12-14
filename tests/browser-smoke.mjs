@@ -94,14 +94,15 @@ try {
   const step=()=>guide.locator('#buildStep').textContent();
   const closeCircuit=guide.locator('#btnCloseCircuit');
   const rideButton=guide.locator('#btnRide');
-  await guide.locator('#btnStartNew').click();
+  const workshop=guide.getByRole('button',{name:'Workshop',exact:true});
+  assert.deepEqual((await guideState()).nodes,[],'fresh load lands on the empty plot');
   assert.match(await step(),/PLACE STATION/);
   assert.equal(await closeCircuit.isVisible(),false);
   assert.equal(await rideButton.isDisabled(),true);
-  for(const selector of ['#btnGridSnap','#btnPrimaryTangent','#nodePositionFields','#linkedPane','[data-editor-view="front"]','[data-editor-view="3d"]'])
+  for(const selector of ['#btnGridSnap','#btnPrimaryTangent','#nodePositionFields','#linkedPane','#buildTools','#trackLegend','#buildStep',...['top','side','front','3d'].map(v=>'[data-editor-view="'+v+'"]')])
     assert.equal(await guide.locator(selector).isVisible(),false,selector+' is hidden by default');
-  for(const selector of ['[data-editor-view="top"]','[data-editor-view="side"]','#btnAdvanced','#trackLegend'])
-    assert.equal(await guide.locator(selector).isVisible(),true,selector+' is visible by default');
+  assert.equal(await workshop.isVisible(),true);
+  assert.equal(await workshop.getAttribute('aria-expanded'),'false');
   const screenshots=process.env.SOMELIMITS_SCREENSHOTS;
   if(screenshots){
     await guide.waitForFunction(()=>getComputedStyle(document.getElementById('toast')).display==='none');
@@ -120,19 +121,39 @@ try {
   await guide.locator('#btnRedo').click();
   assert.deepEqual(await guideState(),starter);
   await guide.locator('#btnUndo').click();
-  await guide.mouse.click(535,575);
+  await guide.locator('#btnFrame').click();
+  const {ground,cap}=await guide.evaluate(async()=>{
+    const THREE=await import('three');
+    const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.1,1000);
+    camera.position.set(52,46,74);
+    camera.lookAt(0,2,0);
+    camera.updateMatrixWorld();
+    const px=(x,y,z)=>{
+      const p=new THREE.Vector3(x,y,z).project(camera);
+      return [(p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2];
+    };
+    return {ground:[px(-28,0,22),px(-28,0,-22),px(28,0,-22),px(28,0,22)],
+      cap:[px(28,5.4,22),px(28,21.4,22)]};
+  });
+  const plotStarted=performance.now();
+  await guide.mouse.click(...ground[0]);
   assert.match(await step(),/ADD POINTS/);
-  assert.match(await guide.locator('#buildInstruction').textContent(),/3 more points at the current height/);
+  assert.match(await guide.locator('#buildInstruction').textContent(),/3 more points at 3 m/);
   assert.equal(await guide.locator('#btnStarterLoop').isVisible(),false);
   // The editor debounces newly placed ground points for 350 ms.
-  await guide.mouse.click(535,330,{delay:400});
-  await guide.mouse.click(870,330,{delay:400});
+  await guide.mouse.click(...ground[1],{delay:400});
+  await guide.mouse.click(...ground[2],{delay:400});
   assert.equal(await closeCircuit.isVisible(),false);
-  await guide.mouse.click(870,575,{delay:400});
+  await guide.mouse.click(...ground[3],{delay:400});
   assert.equal((await guideState()).nodes.length,4);
   assert.match(await step(),/CLOSE CIRCUIT/);
   assert.equal(await closeCircuit.isVisible(),true);
   assert.equal(await rideButton.isDisabled(),true);
+  await guide.mouse.move(...cap[0]);
+  await guide.mouse.down();
+  await guide.mouse.move(...cap[1],{steps:5});
+  await guide.mouse.up();
+  assert.ok((await guideState()).nodes[3].h >= 11,'direct cap drag can make an automatic lift');
   if(screenshots){
     await guide.waitForFunction(()=>getComputedStyle(document.getElementById('toast')).display==='none');
     await guide.screenshot({path:path.join(screenshots,'somelimits-closable.png')});
@@ -141,40 +162,50 @@ try {
   assert.equal((await guideState()).building,false);
   assert.equal(await closeCircuit.isVisible(),false);
   assert.match(await step(),/TEST RIDE/);
-  await guide.locator('[data-editor-view="side"]').click();
-  const sideView=guide.locator('[data-editor-view="side"]');
   await rideButton.click();
-  assert.equal(await guide.locator('#modeTxt').textContent(),'RIDE');
+  assert.equal(await guide.locator('#hud').isVisible(),true);
+  assert.equal(await workshop.isVisible(),false);
+  console.log('PASS desktop blank to first ride: 6 clicks + 1 cap drag, 0 mode choices, '+
+    ((performance.now()-plotStarted)/1000).toFixed(1)+'s from blank; Workshop never opened');
+  await guide.locator('#btnExitRide').click();
+  assert.equal(await workshop.getAttribute('aria-expanded'),'false');
+  await workshop.click();
+  assert.equal(await workshop.getAttribute('aria-expanded'),'true');
+  const sideView=guide.locator('[data-editor-view="side"]');
+  await sideView.click();
+  await rideButton.click();
   await guide.locator('#btnExitRide').click();
   assert.equal(await sideView.getAttribute('aria-pressed'),'true','exiting a ride restores SIDE drafting');
-  const advanced=guide.locator('#btnAdvanced');
-  await advanced.click();
-  assert.equal(await advanced.getAttribute('aria-expanded'),'true');
   assert.equal(await guide.locator('#btnGridSnap').isVisible(),true);
   await guide.locator('#btnGridSnap').click();
   await guide.reload();
   await guide.waitForFunction(()=>window.__slBooted);
-  await guide.locator('#btnStartBuild').click();
-  assert.equal(await advanced.getAttribute('aria-expanded'),'true','Advanced persists after reload');
+  assert.equal(await workshop.getAttribute('aria-expanded'),'false','Workshop starts closed even on return visits');
+  assert.equal(await guide.locator('[data-editor-view="3d"]').getAttribute('aria-pressed'),'true');
+  assert.equal((await guideState()).building,false,'reload keeps the autosaved circuit');
+  await workshop.click();
   assert.equal(await guide.locator('#btnGridSnap').textContent(),'snap: 1m');
-  await advanced.click();
+  await sideView.click();
+  await workshop.click();
   assert.equal(await guide.locator('#btnGridSnap').isVisible(),false);
   assert.equal(await guide.locator('#linkedPane').isVisible(),false);
-  assert.equal(await guide.locator('[data-editor-view="top"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await guide.locator('[data-editor-view="3d"]').getAttribute('aria-pressed'),'true');
+  await guide.keyboard.press('2');
+  assert.equal(await guide.locator('[data-editor-view="3d"]').getAttribute('aria-pressed'),'true',
+    'drawing shortcuts cannot bypass the Workshop door');
   assert.deepEqual(guideErrors,[]);
-  console.log('PASS desktop blank to ride: persistent steps, explicit closure, undoable Starter loop, Advanced preference, and SIDE return');
+  console.log('PASS Workshop: optional drafting, SIDE return, snap preference and closed on reload');
   await guidedDesktop.close();
 
   // Desktop: real game boot, editing, autosave, library save and lazy PNG.
   const desktop=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1,acceptDownloads:true});
   const p=await desktop.newPage();
   const deskErrors=await prepare(p);
+  await p.locator('[data-preset="classic"]').click();
   const supports=await p.evaluate(()=>window.__slSupports);
   assert.ok(supports && supports.centreBruteUpperBound>0,'supports not generated');
   assert.ok(supports.centreCandidatesTested < supports.centreBruteUpperBound,
     'support index not used by real WebGL build');
-  await p.locator('#btnStartBuild').click();
-  assert.equal(await p.locator('#titleScreen').evaluate(el=>el.classList.contains('open')),false);
   const before=await p.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')));
   assert.ok(before?.nodes?.length>=4,'classic preset missing');
   const firstHeight=before.nodes[0].h;
@@ -462,6 +493,7 @@ try {
     nodesBeforeWindowMove,'moving/resizing paper never alters coaster nodes or autosave');
   await p.reload({waitUntil:'commit',timeout:15000});
   await p.waitForFunction(()=>window.__slBooted===true,null,{timeout:14000});
+  await p.locator('#btnAdvanced').click();
   const reloadedLayout=await p.locator('#linkedPane').boundingBox();
   assert.ok(Math.abs(reloadedLayout.x-resizedLayout.x)<2 &&
     Math.abs(reloadedLayout.width-resizedLayout.width)<2 &&
@@ -503,13 +535,9 @@ try {
   assert.equal(dims.cssW,390,'mobile layout viewport expanded unexpectedly');
   assert.equal(dims.backingW,780,'3x device must draw at capped 2x DPR');
   assert.equal(dims.backingH,1688,'mobile canvas height must cap at 2x');
-  await mp.locator('#btnStartNew').tap();
-  assert.equal(await mp.locator('[data-editor-view="top"]').getAttribute('aria-pressed'),'true',
-    'new coaster must start in 2D blueprint view');
-  /* Existing real mobile cap/grip/orbit regressions explicitly exercise
-     classic 3D; the new blueprint authoring journey runs afterward. */
-  await mp.locator('#btnAdvanced').tap();
-  await mp.locator('[data-editor-view="3d"]').tap();
+  assert.equal(await mp.locator('[data-editor-view="3d"]').getAttribute('aria-pressed'),'true',
+    'new coaster starts in the direct editor');
+  assert.equal(await mp.locator('[data-editor-view="side"]').isVisible(),false);
   const blank=await mp.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')));
   assert.equal(blank.building,true);
   assert.equal(blank.nodes.length,0,'new must begin with an empty plot');
@@ -855,6 +883,7 @@ try {
   /* Round 25 genuine browser workflow: the rest of this test retained
      the old 3D gestures, now verify an actual blueprint lift crest
      continues LEVEL instead of magically falling to 3m. */
+  await mp.locator('#btnAdvanced').tap();
   await mp.evaluate(()=>{
     document.getElementById('btnNew').click();
     document.getElementById('btnNew').click();
@@ -1336,9 +1365,6 @@ try {
     deviceScaleFactor:3,isMobile:true,hasTouch:true});
   const q=await multi.newPage();
   const multiErrors=await prepare(q);
-  await q.locator('#btnStartBuild').tap();
-  await q.locator('#btnAdvanced').tap();
-  await q.locator('[data-editor-view="3d"]').tap();
   await q.locator('#fileImp').setInputFiles([{
     name:'five-point-test.somelimits.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify({app:'somelimits',version:1,

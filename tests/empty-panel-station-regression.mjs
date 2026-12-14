@@ -65,18 +65,18 @@ function el(){return {disabled:false,checked:true,value:44,textContent:'previous
 function runPanel(panelNodes) {
  const els={name:el(),idx:el(),h:el(),b:el(),hVal:el(),bVal:el(),
             lift:el(),station:el(),seg:el()};
- const del=el();let continued=0;
+ const del=el();
  const select=0, building=true, trackName='new coaster';
  const $=id=>{
    if(id==='btnDel')return del;
    throw Error('unexpected element '+id);
  };
  const syncPanel=new Function('nodes','selected','els','trackName','building',
-   'refreshContinue','$','track','THREE','arcOfPoint','trackData',
+   '$','track','THREE','arcOfPoint','trackData',
    'syncPrimaryTangentAvailability',panelSrc+'\nreturn syncPanel;')(
-   panelNodes,select,els,trackName,building,()=>continued++,$,null,{},null,null,()=>{});
+   panelNodes,select,els,trackName,building,$,null,{},null,null,()=>{});
  syncPanel();
- return {els,del,continued};
+ return {els,del};
 }
 const empty=runPanel([]);
 assert.equal(empty.els.name.value,'new coaster','empty draft name must refresh');
@@ -90,7 +90,6 @@ assert.equal(empty.els.lift.checked,false);
 assert.equal(empty.els.station.checked,false);
 for(const key of ['h','b','lift','station'])assert.equal(empty.els[key].disabled,true,key+' must be disabled with no node');
 assert.equal(empty.del.disabled,true);
-assert.equal(empty.continued,1);
 const lone=runPanel([{x:-30,z:60,h:27.5,bank:-70,station:true,lift:false}]);
 assert.equal(lone.els.hVal.textContent,'27.5 m');
 assert.equal(lone.els.bVal.textContent,'-70 deg');
