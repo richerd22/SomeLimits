@@ -1,0 +1,38 @@
+# NL1 finishing-round evidence
+
+## Starting point
+
+`main` at `97459e1`; PRs #45 and #47–#51 are not bases for these changes.
+The owner authorized using `round17-lift-fingerprint.md` and `60a9041`
+instead of the unavailable November 27 audit. Round 17 reverted curve-T
+lift/bank attribution, rolling dispatch and powered-flat drive. It kept
+the provisional 7.0 m/s chain speed; none of these mechanisms is changed here.
+
+### Cold path before changes
+
+Fresh Chromium desktop profile, 1440×900, no manual, tutorial, preset, or
+view switches. The site opened on a title overlay with multiple pathways,
+not on the blank plot. After **New**, TOP and SIDE drafting controls and
+continuation tools were on the front surface.
+
+The scripted builder placed four points, used the point height control to
+raise the last point to 19 m, closed the circuit and pressed Ride. **6
+clicks + one height adjustment from the empty plot, zero chosen modes**;
+the title overlay cost one additional click. The test reached Ride in
+10.5 seconds from the title screen (10.3 seconds from the empty plot).
+This is browser automation, not a human NL1-builder verdict.
+
+### Preset matrix
+
+Run `node tests/physics-regression.mjs [optional path to served player HTML]`
+with Three.js 0.160.0. `phaseA` uses the repository's existing November
+playtest 47.5 m shared-layout fixture; it is not a fifth in-game preset.
+
+| Layout | Main baseline: seconds / km/h / m |
+|---|---:|
+| Classic | 44.44 / 86 / 286 |
+| Oval | 29.82 / 76 / 229 |
+| Wild | 49.04 / 90 / 334 |
+| Looper | 60.30 / 73 / 295 |
+| phaseA | 87.25 / 91 / 522 |
+| Flat | 181.49 / 4 / 210 |

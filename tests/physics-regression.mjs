@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 
-const html = readFileSync(new URL('../play/index.html', import.meta.url), 'utf8');
+const html = readFileSync(process.argv[2] ?? new URL('../play/index.html', import.meta.url), 'utf8');
 const coreSource = html.match(/\/\* === CORE START === \*\/([\s\S]*?)\/\* === CORE END === \*\//)?.[1];
 assert.ok(coreSource, 'game core markers missing');
 const { PRESETS, computeTrack, sampleAt, createRide, stepRide, encodeCoaster, decodeCoaster } =
@@ -55,10 +55,10 @@ function near(actual, expected, tolerance, what) {
    pass. They are fixed-step 1/60s CORE simulations using pinned Three.js
    r160, not promises for browser-frame-paced lap UI timings. */
 const EXPECTED = Object.freeze({
-  classic: {seconds: 44.40, maxKmh: 86},
-  oval:    {seconds: 29.80, maxKmh: 76},
-  wild:    {seconds: 49.00, maxKmh: 90},
-  loop:    {seconds: 60.30, maxKmh: 73}
+  classic: {seconds: 44.40, maxKmh: 86, metres: 286},
+  oval:    {seconds: 29.80, maxKmh: 76, metres: 229},
+  wild:    {seconds: 49.00, maxKmh: 90, metres: 334},
+  loop:    {seconds: 60.30, maxKmh: 73, metres: 295}
 });
 assert.deepEqual(Object.keys(EXPECTED).sort(),Object.keys(PRESETS).sort(),
   'every available preset must have a checked physics fingerprint');
@@ -67,17 +67,16 @@ for (const [name, expected] of Object.entries(EXPECTED)) {
   const result = lap(PRESETS[name]);
   near(result.seconds, expected.seconds, 0.15, name + ' lap seconds');
   assert.equal(result.maxKmh, expected.maxKmh, name + ' max km/h');
-  assert.ok(result.track.totalLen > 0, name + ' computed track length');
+  assert.equal(Math.round(result.track.totalLen), expected.metres, name + ' rounded track length');
   presetLaps[name] = result;
 }
-console.log('Physics fingerprint (game CORE @ 1/60s, Three.js r160):');
-for (const [name, result] of Object.entries(presetLaps)) {
-  console.log(' ', name, result.seconds.toFixed(2) + 's / ' + result.maxKmh + ' km/h');
-}
+assert.equal(presetLaps.classic.seconds.toFixed(1), '44.4', 'classic displayed lap seconds');
 const player = lap(userNodes);
 near(player.seconds, 87.25, 0.15, 'playtest circuit seconds');
 near(player.firstLift, 35.08, 0.15, 'time to playtest lift');
 near(player.crest, 40.10, 0.15, 'time to playtest crest');
+assert.equal(player.maxKmh, 91, 'playtest max km/h');
+assert.equal(Math.round(player.track.totalLen), 522, 'playtest rounded track length');
 assert.ok(player.track.samples.some(s => s.lift));
 assert.ok(player.track.samples.every(s => !s.lift || s.nodeSeg === 1),
   'auto chain belongs only to the 47.5m climb, not some other stretch');
@@ -86,6 +85,7 @@ assert.equal(flat.track.poweredFlat, undefined,
   'flat circuits retain the baseline minimum-speed crawl; no tire-drive mode is present');
 near(flat.seconds, 181.49, 0.15, 'flat minimum-speed lap');
 assert.equal(flat.maxKmh, 4);
+assert.equal(Math.round(flat.track.totalLen), 210, 'flat rounded track length');
 const overrideFlat = flatNodes.map(n => ({...n}));
 overrideFlat[1].lift = true;
 assert.equal(computeTrack(overrideFlat).poweredFlat, undefined,
@@ -95,5 +95,13 @@ assert.equal(computeTrack(overrideFlat).poweredFlat, undefined,
 const encoded = encodeCoaster('playtest', userNodes);
 assert.deepEqual(decodeCoaster(encoded).nodes, userNodes.map(n =>
   ({x:n.x,z:n.z,h:n.h,bank:n.bank,lift:!!n.lift,station:!!n.station})));
+console.log('Physics fingerprint (game CORE @ 1/60s, Three.js r160):');
+for (const [name, result] of Object.entries({
+  classic:presetLaps.classic, oval:presetLaps.oval, wild:presetLaps.wild,
+  looper:presetLaps.loop, phaseA:player, flat
+})) {
+  console.log(' ', name, result.seconds.toFixed(2) + 's / ' + result.maxKmh + ' km/h / ' +
+    Math.round(result.track.totalLen) + ' m');
+}
 console.log('PASS: all four preset time+speed fingerprints, custom 47.5m hill, flat crawl, lift/crest, share round-trip');
 console.log('Playtest lift:', player.firstLift.toFixed(2)+'s, crest:',player.crest.toFixed(2)+'s');
