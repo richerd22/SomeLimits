@@ -126,8 +126,8 @@ assert.ok(presetLaps.loop.track.samples.some(s => s.up.y < -0.95),
   'the genuine vertical loop still inverts');
 const cork = Array.from({length:12}, (_, i) => {
   const a = (i + 1) * Math.PI / 6;
-  return point(4 * Math.sin(a), -(i + 1) * 3, 3 + 4 * (1 - Math.cos(a)),
-    ((30 * (i + 1) + 180) % 360) - 180);
+  return {...point(4 * Math.sin(a), -(i + 1) * 3, 3 + 4 * (1 - Math.cos(a)),
+    ((30 * (i + 1) + 180) % 360) - 180), bankAtPoint:true};
 });
 const exit = [point(0, -44), point(0, -68), point(-45, -68), point(-45, 80)];
 for (const lead of [approach, [approach[0], point(0, 67), point(0, 63), ...approach.slice(1)]]) {
@@ -135,6 +135,16 @@ for (const lead of [approach, [approach[0], point(0, 67), point(0, 63), ...appro
   assert.ok(frameAtPoint(corkTrack, cork[5]).up.y < -0.9, 'the corkscrew inverts at its own crest');
   assert.ok(frameAtPoint(corkTrack, exit[0]).up.y > 0.9, 'the corkscrew leaves the exit upright');
 }
+const nudgedCork = cork.map((n, i) => i === 5 ? {...n, bank:-179} : n);
+const restoredCork = decodeCoaster(encodeCoaster('nudged corkscrew', [...approach, ...nudgedCork, ...exit]));
+assert.equal(restoredCork.nodes[approach.length + 5].bankAtPoint, true);
+const nudgedTrack = computeTrack(restoredCork.nodes);
+assert.ok(frameAtPoint(nudgedTrack, nudgedCork[5]).up.y < -0.9, 'nudging the corkscrew bank one degree keeps its crown inverted');
+assert.ok(frameAtPoint(nudgedTrack, exit[0]).up.y > 0.9, 'nudging the corkscrew bank does not invert its exit');
+const bankedHelix = helix.map((n, i) => ({...n, bank:-24 * Math.sin(Math.PI * (i + 1) / 12), bankAtPoint:true}));
+const bankedTrack = computeTrack([...approach, ...bankedHelix, ...after]);
+assert.ok(Math.abs(frameAtPoint(bankedTrack, bankedHelix[5]).bankDeg + 24) < 1, 'helix banking stays on its authored point');
+assert.equal(frameAtPoint(bankedTrack, after[1]).bankDeg, 0, 'closing a banked helix leaves the exit straight unbanked');
 console.log('PASS closed frames: helix exit upright, corkscrew banks stay local, vertical loop still inverts');
 
 // Legacy share bytes stay unchanged unless the coaster opts in.
