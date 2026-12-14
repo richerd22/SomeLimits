@@ -3052,8 +3052,8 @@ function syncPanel() {
     els.idx.textContent = '-';
     els.h.value = 3;
     els.b.value = 0;
-    els.hVal.textContent = '-';
-    els.bVal.textContent = '-';
+    setRangeReadout(els.h, els.hVal, null);
+    setRangeReadout(els.b, els.bVal, null);
     els.seg.textContent = 'empty plot - click the ground to place your station.';
     els.lift.checked = false;
     els.station.checked = false;
@@ -3061,8 +3061,8 @@ function syncPanel() {
   }
   els.idx.textContent = '#' + (selected + 1) + ' of ' + nodes.length;
   els.h.value = n.h; els.b.value = n.bank;
-  els.hVal.textContent = n.h.toFixed(1) + ' m';
-  els.bVal.textContent = n.bank + ' deg';
+  setRangeReadout(els.h, els.hVal, n.h.toFixed(1) + ' m');
+  setRangeReadout(els.b, els.bVal, n.bank + ' deg');
   els.lift.checked = !!n.lift; els.station.checked = !!n.station;
   if (track) {
     const N = nodes.length;
@@ -3092,9 +3092,25 @@ function syncPanel() {
   }
 }
 
-els.h.addEventListener('input', () => { if (!nodes[selected]) return; nodes[selected].h = parseFloat(els.h.value); queueTrackPreview(); });
+function setRangeReadout(range, readout, text) {
+  readout.textContent = text ?? '-';
+  if (text === null) range.removeAttribute('aria-valuetext');
+  else range.setAttribute('aria-valuetext', text);
+}
+
+els.h.addEventListener('input', () => {
+  if (!nodes[selected]) return;
+  const h = nodes[selected].h = parseFloat(els.h.value);
+  setRangeReadout(els.h, els.hVal, h.toFixed(1) + ' m');
+  queueTrackPreview();
+});
 els.h.addEventListener('change', () => { buildTrack(); commit(); });
-els.b.addEventListener('input', () => { if (!nodes[selected]) return; nodes[selected].bank = parseInt(els.b.value); queueTrackPreview(); });
+els.b.addEventListener('input', () => {
+  if (!nodes[selected]) return;
+  const bank = nodes[selected].bank = parseInt(els.b.value);
+  setRangeReadout(els.b, els.bVal, bank + ' deg');
+  queueTrackPreview();
+});
 els.b.addEventListener('change', () => { buildTrack(); commit(); });
 els.lift.addEventListener('change', () => { if (!nodes[selected]) return; nodes[selected].lift = els.lift.checked; buildTrack(); commit(); });
 /* Exactly one station belongs to a finished coaster. The station
@@ -3734,7 +3750,8 @@ renderer.domElement.addEventListener('pointermove', e => {
       const nh = THREE.MathUtils.clamp(Math.round((out.y - CAP_RISE) * 10) / 10, 1, 80);
       if (nh !== nodes[heightDrag].h) {
         nodes[heightDrag].h = nh; heightMoved = true;
-        els.h.value = nh; els.hVal.textContent = nh.toFixed(1) + ' m';
+        els.h.value = nh;
+        setRangeReadout(els.h, els.hVal, nh.toFixed(1) + ' m');
         queueTrackPreview();
       }
     }
@@ -3753,7 +3770,8 @@ renderer.domElement.addEventListener('pointermove', e => {
       const nb = THREE.MathUtils.clamp(Math.round(-THREE.MathUtils.radToDeg(phi)), -180, 180);
       if (nb !== n.bank) {
         n.bank = nb; gripMoved = true;
-        els.b.value = nb; els.bVal.textContent = nb + ' deg';
+        els.b.value = nb;
+        setRangeReadout(els.b, els.bVal, nb + ' deg');
         queueTrackPreview();
       }
     }

@@ -61,7 +61,12 @@ const panelStart=script.indexOf('function syncPanel() {');
 const panelEnd=script.indexOf("els.h.addEventListener('input'",panelStart);
 assert.ok(panelStart>=0&&panelEnd>panelStart,'panel source missing');
 const panelSrc=script.slice(panelStart,panelEnd);
-function el(){return {disabled:false,checked:true,value:44,textContent:'previous coaster'};}
+function el(){
+ const attrs=new Map([['aria-valuetext','previous value']]);
+ return {disabled:false,checked:true,value:44,textContent:'previous coaster',
+         setAttribute:(name,value)=>attrs.set(name,value),removeAttribute:name=>attrs.delete(name),
+         getAttribute:name=>attrs.get(name)??null};
+}
 function runPanel(panelNodes) {
  const els={name:el(),idx:el(),h:el(),b:el(),hVal:el(),bVal:el(),
             lift:el(),station:el(),seg:el()};
@@ -84,6 +89,8 @@ assert.equal(empty.els.idx.textContent,'-');
 assert.equal(empty.els.seg.textContent,'empty plot - click the ground to place your station.');
 assert.equal(empty.els.hVal.textContent,'-');
 assert.equal(empty.els.bVal.textContent,'-');
+assert.equal(empty.els.h.getAttribute('aria-valuetext'),null);
+assert.equal(empty.els.b.getAttribute('aria-valuetext'),null);
 assert.equal(Number(empty.els.h.value),3);
 assert.equal(Number(empty.els.b.value),0);
 assert.equal(empty.els.lift.checked,false);
@@ -93,6 +100,9 @@ assert.equal(empty.del.disabled,true);
 const lone=runPanel([{x:-30,z:60,h:27.5,bank:-70,station:true,lift:false}]);
 assert.equal(lone.els.hVal.textContent,'27.5 m');
 assert.equal(lone.els.bVal.textContent,'-70 deg');
+const fractional=runPanel([{x:-30,z:60,h:27.6,bank:-70.25,station:true}]);
+assert.equal(fractional.els.h.getAttribute('aria-valuetext'),'27.6 m');
+assert.equal(fractional.els.b.getAttribute('aria-valuetext'),'-70.25 deg');
 assert.equal(lone.els.idx.textContent,'#1 of 1');
 assert.equal(lone.els.h.disabled,false);
 assert.equal(lone.els.b.disabled,false);
