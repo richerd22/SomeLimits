@@ -14,17 +14,17 @@
 
 ## Open PR triage
 
-Status at handoff; recommendations are not close or merge actions.
+These earlier PRs are closed. The table records what superseded them and which ideas should be assessed separately.
 
 | PR | Status / base | Recommendation |
 | --- | --- | --- |
-| [#30](https://github.com/richerd22/SomeLimits/pull/30) Meta Pixel | Open → `main`; older patch did not instrument the player | Supersede with the approved fresh port. Recheck live after it lands. |
-| [#45](https://github.com/richerd22/SomeLimits/pull/45) Workshop | Open → `main`; older finishing work | #52 supersedes the Workshop/cap goals. Review remaining deltas before taking anything from it. |
-| [#47](https://github.com/richerd22/SomeLimits/pull/47) Segment types, phone building, full-lap coverage | Open → `main`; stack base | Don't merge wholesale for finishing. Evaluate full-lap coverage separately from segment behavior and require a fingerprint decision for any physics delta. |
-| [#48](https://github.com/richerd22/SomeLimits/pull/48) Booster, warnings and Smooth | Open → #47 | Keep separate from finishing; boosters and smoothing need product/fingerprint review. |
-| [#49](https://github.com/richerd22/SomeLimits/pull/49) Warning fixes, speed colors and share links | Open → #48 | Compare against current share/insight UI; isolate worthwhile fixes before rebasing. |
-| [#50](https://github.com/richerd22/SomeLimits/pull/50) Preserve refined low points | Open → #49 | Reproduce the save/reload issue on current main; port a minimal fix only if it still occurs. |
-| [#51](https://github.com/richerd22/SomeLimits/pull/51) Phone framing and ride view | Open → #50 | Recheck on a phone after #52's camera/UI changes; isolate any remaining mobile fix rather than inheriting the entire stack. |
+| [#30](https://github.com/richerd22/SomeLimits/pull/30) Meta Pixel | Closed; targeted `main` | Superseded by the approved #53 port, merged and verified live. |
+| [#45](https://github.com/richerd22/SomeLimits/pull/45) Workshop | Closed; targeted `main` | #52 superseded the Workshop and cap-drag work. |
+| [#47](https://github.com/richerd22/SomeLimits/pull/47) Segment types, phone building, full-lap coverage | Closed; targeted `main` | Evaluate full-lap coverage separately from segment behavior; require a fingerprint decision for any physics delta. |
+| [#48](https://github.com/richerd22/SomeLimits/pull/48) Booster, warnings and Smooth | Closed; targeted #47 | Boosters and smoothing need separate product and fingerprint review. |
+| [#49](https://github.com/richerd22/SomeLimits/pull/49) Warning fixes, speed colors and share links | Closed; targeted #48 | Compare against current share and ride insights; isolate worthwhile fixes. |
+| [#50](https://github.com/richerd22/SomeLimits/pull/50) Preserve refined low points | Closed; targeted #49 | Reproduce on current main before porting any fix. |
+| [#51](https://github.com/richerd22/SomeLimits/pull/51) Phone framing and ride view | Closed; targeted #50 | Isolate any remaining mobile fix rather than reviving the stack. |
 
 ## Known gaps
 

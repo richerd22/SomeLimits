@@ -395,6 +395,7 @@
   <div role="status"><b id="buildStep" data-advanced></b><span id="buildInstruction"></span></div>
   <div class="row">
     <button id="btnStarterLoop" type="button" hidden>Starter loop</button>
+    <button id="btnVerticalLoop" type="button" hidden>Vertical loop</button>
     <button id="btnCloseCircuit" class="primary" type="button" hidden>Close circuit</button>
     <button id="btnRide" class="primary" type="button">RIDE IT</button>
   </div>
@@ -2466,6 +2467,7 @@ function syncBuildUI() {
   if (snapRing.visible) snapRing.position.set(entry.x, 0.12, entry.z);
   $('btnCloseCircuit').hidden = !closable;
   $('btnStarterLoop').hidden = !building || nodes.length > 0;
+  $('btnVerticalLoop').hidden = !building;
   $('btnRide').disabled = building;
   els.station.disabled = building;
   $('buildTools').style.display = mode === 'edit' && building ? 'block' : 'none';
@@ -2666,14 +2668,38 @@ function closeLoop() {
     toast('circuit closed - she is rideable. blue grip on a point banks it. RIDE IT when ready.', 4200);
   }
 }
-function addStarterLoop() {
+function addStarterLoop(preset = PRESETS.oval) {
   if (mode !== 'edit' || !building || nodes.length) return;
-  nodes = structuredClone(PRESETS.oval);
+  nodes = structuredClone(preset);
   selected = 0;
   building = false;
   buildTrack();
   commit();
   frameTrack();
+}
+function addVerticalLoop() {
+  if (mode !== 'edit' || !building) return;
+  if (!nodes.length) { addStarterLoop(PRESETS.loop); return; }
+  const end = nodes.at(-1), prev = nodes.at(-2);
+  let dx = prev ? end.x - prev.x : 0, dz = prev ? end.z - prev.z : -1;
+  if (Math.hypot(dx, dz) < 0.1) { dx = 0; dz = -1; }
+  const run = Math.hypot(dx, dz);
+  const entry = PRESETS.loop[5];
+  const loop = PRESETS.loop.slice(6, 16).map(n => {
+    const forward = entry.z - n.z, lateral = n.x - entry.x;
+    return {
+      x: end.x + (forward * dx - lateral * dz) / run,
+      z: end.z + (forward * dz + lateral * dx) / run,
+      h: Math.max(3, end.h + n.h - entry.h), bank: n.bank
+    };
+  });
+  if (loop.some(n => Math.abs(n.x) > 150 || Math.abs(n.z) > 150 || n.h > 80)) {
+    toast('the loop needs more room - move or lower the last point.');
+    return;
+  }
+  nodes.push(...loop);
+  selected = nodes.length - 1;
+  buildTrack(); commit(); frameTrack();
 }
 
 /* top-down blueprint thumbnail (2D canvas drawing of the layout) */
@@ -2872,7 +2898,8 @@ $('btnRide').addEventListener('click', startRide);
 $('btnCloseCircuit').addEventListener('click', () => {
   if (mode === 'edit' && canClose()) closeLoop();
 });
-$('btnStarterLoop').addEventListener('click', addStarterLoop);
+$('btnStarterLoop').addEventListener('click', () => addStarterLoop());
+$('btnVerticalLoop').addEventListener('click', addVerticalLoop);
 $('btnView').addEventListener('click', () => { if (mode === 'ride') cycleView(); });
 $('btnEdit').addEventListener('click', () => setMode('edit'));
 $('btnRestart').addEventListener('click', resetLapState);

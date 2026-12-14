@@ -10,8 +10,8 @@ new Function(script.replace(/^import[^\n]*\n/gm,'')); // syntax of entire player
 const core=html.match(/\/\* === CORE START === \*\/([\s\S]*?)\/\* === CORE END === \*\//)?.[1];
 assert.ok(core,'core markers missing');
 const THREE={MathUtils:{clamp:(n,min,max)=>Math.max(min,Math.min(max,n))}};
-const {serializeCoaster,serializeDraft,parseCoasterJSON,sanitizeDraftNodes}=new Function(
-  'THREE',core+'\nreturn {serializeCoaster,serializeDraft,parseCoasterJSON,sanitizeDraftNodes};')(THREE);
+const {serializeCoaster,serializeDraft,parseCoasterJSON,sanitizeDraftNodes,liftSpeedOption}=new Function(
+  'THREE',core+'\nreturn {serializeCoaster,serializeDraft,parseCoasterJSON,sanitizeDraftNodes,liftSpeedOption};')(THREE);
 const original=[
  {x:17,z:-12,h:3,bank:0,station:true},
  {x:18,z:-28,h:28,bank:-55,lift:true},
@@ -73,13 +73,14 @@ let full=false, writes=[],toasts=[];
 const storage={setItem(k,v){if(full)throw Error('quota exceeded');writes.push({k,v});}};
 const els={saveMsg:{textContent:''}};
 const toast=(msg,ms)=>toasts.push({msg,ms});
-const session=new Function('localStorage','els','toast','trackName','nodes','building',
+const session=new Function('localStorage','els','toast','trackName','nodes','building','liftSpeed','liftSpeedOption',
  autosaveCode+'\nreturn {autosave,failed:()=>autosaveFailed,warning:AUTOSAVE_WARNING};')(
- storage,els,toast,'unfinished build',original.slice(0,2),true);
+ storage,els,toast,'unfinished build',original.slice(0,2),true,14,liftSpeedOption);
 assert.equal(session.autosave(),true);
 assert.equal(session.failed(),false);
 assert.equal(writes.length,1);
 assert.equal(JSON.parse(writes[0].v).building,true,'autosave preserves open state');
+assert.equal(JSON.parse(writes[0].v).liftSpeed,14);
 full=true;
 assert.equal(session.autosave(),false);
 assert.equal(session.autosave(),false);

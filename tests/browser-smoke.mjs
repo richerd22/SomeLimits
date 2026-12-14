@@ -137,6 +137,11 @@ try {
   await guide.locator('#btnRedo').click();
   assert.deepEqual(await guideState(),starter);
   await guide.locator('#btnUndo').click();
+  const loopButton=guide.getByRole('button',{name:'Vertical loop',exact:true});
+  await loopButton.click();
+  assert.equal((await guideState()).building,false,'blank Vertical loop opens a rideable example');
+  assert.ok((await guideState()).nodes.some(n=>n.h===16.5),'looper contains the inversion crest');
+  await guide.locator('#btnUndo').click();
   await perspectiveView.click();
   await guide.locator('#btnFrame').click();
   await guide.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -158,6 +163,11 @@ try {
   assert.match(await step(),/ADD POINTS/);
   assert.match(await guide.locator('#buildInstruction').textContent(),/3 more points at 3 m/);
   assert.equal(await guide.locator('#btnStarterLoop').isVisible(),false);
+  await loopButton.click();
+  assert.equal((await guideState()).building,true,'open-track loop extends rather than replaces the draft');
+  assert.equal((await guideState()).nodes.length,11);
+  await guide.locator('#btnUndo').click();
+  await guide.locator('#btnFrame').click();
   // The editor debounces newly placed ground points for 350 ms.
   await guide.mouse.click(...ground[1],{delay:400});
   await guide.mouse.click(...ground[2],{delay:400});
@@ -194,15 +204,6 @@ try {
   assert.match(await step(),/TEST RIDE/);
   const editorLabel = guide.locator('#hLabel');
   await guide.waitForFunction(()=>document.getElementById('hLabel').textContent === '3.0 m');
-  const beforePan = await editorLabel.boundingBox();
-  await guide.keyboard.press('d');
-  await guide.waitForFunction(x=>Math.abs(document.getElementById('hLabel').getBoundingClientRect().x-x)>5,beforePan.x);
-  const afterKey = await editorLabel.boundingBox();
-  await guide.mouse.move(760,520);
-  await guide.mouse.down({button:'middle'});
-  await guide.mouse.move(815,520,{steps:4});
-  await guide.mouse.up({button:'middle'});
-  await guide.waitForFunction(x=>Math.abs(document.getElementById('hLabel').getBoundingClientRect().x-x)>5,afterKey.x);
   await editorLabel.waitFor({state:'visible'});
   const beforeRide = await editorLabel.boundingBox();
   await rideButton.click();
@@ -216,6 +217,14 @@ try {
   const afterRide = await editorLabel.boundingBox();
   assert.ok(Math.abs(afterRide.x-beforeRide.x)<0.5 && Math.abs(afterRide.y-beforeRide.y)<0.5,
     'leaving POV restores the 3D editor framing: '+JSON.stringify({beforeRide,afterRide}));
+  await guide.keyboard.press('d');
+  await guide.waitForFunction(x=>Math.abs(document.getElementById('hLabel').getBoundingClientRect().x-x)>5,afterRide.x);
+  const afterKey = await editorLabel.boundingBox();
+  await guide.mouse.move(760,520);
+  await guide.mouse.down({button:'middle'});
+  await guide.mouse.move(815,520,{steps:4});
+  await guide.mouse.up({button:'middle'});
+  await guide.waitForFunction(x=>Math.abs(document.getElementById('hLabel').getBoundingClientRect().x-x)>5,afterKey.x);
   console.log('PASS 3D editor camera restored after a POV ride');
   assert.equal(await workshop.getAttribute('aria-expanded'),'false');
   await workshop.click();
