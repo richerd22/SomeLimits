@@ -4,7 +4,7 @@
 
 Place points, drag them around, set height and banking, close the loop, and ride the whole thing. No accounts, no build step, no install - one HTML file.
 
-**[Play it in your browser](play/)** - or open `play/index.html` locally.
+**[Play it in your browser](https://somelimits.cold.fyi/play/)** - or serve the repo locally as shown below.
 
 ![SomeLimits logo](logo/somelimits-logo.svg)
 
@@ -26,7 +26,7 @@ The name is a dry joke: there always were some limits. We are owning them.
 
 ## Classic blueprint / elevation editor (Round 25)
 
-**TOP** for laying out turns, **SIDE** and **FRONT** for shaping climbs and drops, **3D** for inspecting the whole coaster. The views use genuine orthographic drawing cameras, not awkward perspective shortcuts. Blank coasters start in TOP; 1/2/3/4 switch views, G focuses a node, and Frame Track fits the whole layout. In TOP, clicking to add a new point on an open track retains the current height—so the next bend after a lift crest is **not** a sudden accidental drop. The open-track **+ LEVEL / LEFT / RIGHT / DROP** buttons make each choice explicit; side/front nodes drag in fixed elevation planes. Ride mode still uses the original perspective physics camera. See [complete editor design and limitations](wiki/blueprint-elevation-editor.md).
+The default is a blank 3D plot: place, drag, close and ride. Open **Workshop** for the optional drafting tools: **TOP** for laying out turns, **SIDE** and **FRONT** for shaping climbs and drops, and **3D** for inspecting the whole coaster. The drawing views use orthographic cameras. With Workshop open, 1/2/3/4 switch views and G focuses a node; Frame Track fits the layout. In TOP, a new point on an open track retains the endpoint height, so the turn after a crest doesn't accidentally become a drop. The **+ LEVEL / LEFT / RIGHT / DROP** buttons make each choice explicit. See [the drafting design](wiki/blueprint-elevation-editor.md).
 
 In the latest drafting polish, **TOP gets persistent graph paper** even on closed coasters, SIDE/FRONT get real vertical elevation grids, and scenery fades out of the way only while you're drawing. The hints now follow the view, and new mobile browser tests drag and undo actual elevated points in both elevation views. [Round 26 implementation and limitations](wiki/drafting-views-round26.md).
 
@@ -82,9 +82,9 @@ python3 -m http.server 8000
 # then open http://localhost:8000/play/
 ```
 
-Or just open `play/index.html` in a modern browser.
+Use HTTP, not a `file://` URL: the browser loads a local JavaScript module in addition to Three.js (`three@0.160.0` via unpkg). No Node tools are needed to play. Saves stay in browser storage unless you export or share a layout.
 
-You need internet once, for the Three.js library from the CDN (`three@0.160.0` via unpkg). After that the page is just a file doing maths. Your saves never leave your browser.
+Taking over the repo? Start with [Architecture](ARCHITECTURE.md), [Testing](TESTING.md), and [Decisions and open work](DECISIONS.md).
 
 ## Controls, briefly
 
@@ -105,7 +105,7 @@ Full guide: [wiki/player-guide.md](wiki/player-guide.md).
 
 ```
 index.html       site root - sends you to the game
-play/            the game: play/index.html is the whole app, one file
+play/            the app HTML and its linked drafting module
 prototype/       the v0 prototype the app grew from - reference, frozen
 wiki/            player guide, code notes, dev guide, hosting notes
 research/        NL1 vs NL2 research summary
@@ -145,7 +145,7 @@ Start at [wiki/README.md](wiki/README.md):
 
 ## Quality checks
 
-The game itself remains a single HTML file and needs no build step. Maintainer-only tests run in GitHub Actions on PRs and pushes to main: editor resource/storage regression (zero dependencies) and the explicit time and top-speed fingerprints for every preset and the user playtest circuit (pinned Three.js in CI). Run `node tests/editor-runtime-regression.mjs` and `node tests/direct-point-drag-regression.mjs` for fast local audits. See [Dev](wiki/dev.md).
+Run `node tests/run-all.mjs` after the [one-time test setup](TESTING.md). It runs the same suites as GitHub Actions, including the six-layout physics matrix and desktop/mobile Chromium smoke. None of these tools is needed to play or deploy the game.
 
 ## Design rules
 
