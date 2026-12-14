@@ -128,7 +128,9 @@
   #editorDock #btnAdvanced{width:100%;margin-top:6px}
   #editorDock button{min-width:0;margin:0;padding:8px 3px;font-size:11px;white-space:nowrap}
   body:not(.advanced) #editorDock{top:12px;bottom:auto;width:auto;padding:0;background:none;border:0}
-  body:not(.advanced) #editorDock #btnAdvanced{margin:0;padding:8px 12px}
+  body:not(.advanced) #editorDock .viewrow{display:inline-flex;vertical-align:middle}
+  body:not(.advanced) #editorDock .viewrow button{padding:8px}
+  body:not(.advanced) #editorDock #btnAdvanced{width:auto;margin:0;padding:8px 12px;vertical-align:middle}
   #editorDock button[aria-pressed=true]{background:#C6FF00;color:#101408;border-color:#C6FF00;font-weight:700}
   #editorDock #buildTools{margin-top:10px;padding-top:8px;border-top:1px solid #2b3644}
   #editorDock #dockGuide{font-size:10.5px;color:#adc0d0;line-height:1.4;margin-top:7px}
@@ -329,11 +331,11 @@
 </div>
 <div id="editorDock" aria-label="Coaster editor views and build actions">
   <div class="docktitle" data-advanced>EDITOR VIEW</div>
-  <div class="dockrow viewrow" role="group" aria-label="Choose drawing view" data-advanced>
+  <div class="dockrow viewrow" role="group" aria-label="Choose drawing view">
     <button type="button" data-editor-view="top" aria-pressed="false" title="Blueprint plan: drag nodes in X/Z">TOP</button>
     <button type="button" data-editor-view="side" aria-pressed="false" title="Side elevation: drag nodes along X and height">SIDE</button>
-    <button type="button" data-editor-view="front" aria-pressed="false" title="Front elevation: drag nodes along Z and height">FRONT</button>
-    <button type="button" data-editor-view="3d" aria-pressed="true" title="Free-orbit 3D inspection">3D</button>
+    <button type="button" data-editor-view="front" aria-pressed="false" title="Front elevation: drag nodes along Z and height" data-advanced>FRONT</button>
+    <button type="button" data-editor-view="3d" aria-pressed="true" title="Drag to orbit; middle-, right- or Shift-drag empty space to pan; WASD or arrows also pan">3D</button>
   </div>
   <div class="viewnav" role="group" aria-label="Drawing navigation" data-advanced>
     <button type="button" id="btnZoomOut" aria-label="Zoom out">−</button>
@@ -2240,6 +2242,7 @@ function setEditorView(view) {
   controls.zoomToCursor = view === '3d'; // 2D wheel zoom stays centered, no sideways drift
   controls.mouseButtons.LEFT = view === '3d' ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
   controls.mouseButtons.RIGHT = THREE.MOUSE.PAN;
+  controls.mouseButtons.MIDDLE = view === '3d' ? THREE.MOUSE.PAN : THREE.MOUSE.DOLLY;
   controls.touches.ONE = view === '3d' ? THREE.TOUCH.ROTATE : THREE.TOUCH.PAN;
   controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
   controls.update();
@@ -2253,7 +2256,7 @@ function setEditorView(view) {
     top: 'TOP: draw turns at the endpoint height. Empty drag pans, wheel/pinch zooms.',
     side: 'SIDE: tap empty drawing to ADD track at exact X/height; drag dots to refine.',
     front: 'FRONT: tap empty drawing to ADD track at exact Z/height; drag dots to refine.',
-    '3d': '3D: drag to orbit; right-drag to pan; scroll to zoom.'
+    '3d': '3D: drag to orbit; middle-drag or WASD to pan; scroll to zoom.'
   };
   $('dockGuide').textContent = guide[view] + (primaryTangentLocked && view !== '3d' ?
     ' Gold guide: tangent lock is on.' : '');
@@ -3490,7 +3493,7 @@ function newDocument() {
   trackName = 'new coaster';
   selected = 0;
   setMode('edit');
-  setEditorView(advancedEditor ? 'top' : '3d');
+  setEditorView('top');
   buildTrack(); resetHistory(); framePlot();
   toast('blank plot - the grid, the dirt, nothing else. click the ground to place your station.', 3600);
 }
@@ -3650,6 +3653,7 @@ function addNodeAtGround(pt) {
 }
 renderer.domElement.addEventListener('pointerdown', e => {
   if (mode !== 'edit') return;
+  if (editorView === '3d' && e.button === 1 && activePtr === null) return;
   if (activePtr !== null && e.pointerId !== activePtr) {
     /* a second finger while a gesture is owned: the gesture
        changed its mind (usually into a pinch). hand any
@@ -4309,6 +4313,20 @@ $('fileImp').addEventListener('change', e => {
 /* ---------------- overlays + keys ---------------- */
 $('btnManual').addEventListener('click', () => $('manualScreen').classList.add('open'));
 $('btnManualClose').addEventListener('click', () => $('manualScreen').classList.remove('open'));
+function panPerspective(key) {
+  const axes = {a:[-1,0], d:[1,0], w:[0,1], s:[0,-1],
+    arrowleft:[-1,0], arrowright:[1,0], arrowup:[0,1], arrowdown:[0,-1]};
+  const axis = axes[key];
+  if (!Array.isArray(axis)) return false;
+  camera.updateMatrixWorld();
+  const delta = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(axis[0])
+    .addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1), axis[1])
+    .multiplyScalar(camera.position.distanceTo(controls.target) * 0.045);
+  camera.position.add(delta);
+  controls.target.add(delta);
+  controls.update();
+  return true;
+}
 addEventListener('keydown', e => {
   const tag = (e.target.tagName || '').toLowerCase();
   if (tag === 'input' || tag === 'textarea') { if (e.key === 'Escape') e.target.blur(); return; }
@@ -4321,6 +4339,9 @@ addEventListener('keydown', e => {
   }
   if (mode === 'ride' && (e.key === 'c' || e.key === 'C')) cycleView();
   if (mode === 'edit') {
+    if (editorView === '3d' && controls.enabled && activePtr === null &&
+        !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('.overlay.open') &&
+        panPerspective(e.key.toLowerCase())) { e.preventDefault(); return; }
     if (e.key === 'r' || e.key === 'R') startRide();
     if (e.key === 'f' || e.key === 'F') frameTrack();
     if (e.key === 'n' || e.key === 'N') addNode();
@@ -4509,7 +4530,7 @@ $('btnAdvanced').addEventListener('click', () => {
   advancedEditor = !advancedEditor;
   syncAdvancedEditor();
   hideDraftPreview();
-  if (!advancedEditor) setEditorView('3d');
+  if (!advancedEditor && editorView === 'front') setEditorView('top');
 });
 
 /* ---------------- boot + main loop ---------------- */
@@ -4537,7 +4558,7 @@ $('btnAdvanced').addEventListener('click', () => {
   }
   selected = Math.max(0, nodes.findIndex(n => n.station));
   syncAdvancedEditor();
-  buildTrack();
+  setEditorView('top');
   commit();
   frameTrack();
   window.__slBooted = true; /* the CDN watchdog above reads this */

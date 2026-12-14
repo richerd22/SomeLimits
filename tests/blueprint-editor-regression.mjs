@@ -76,7 +76,9 @@ for(const text of [
   "if ((editorView === 'side' || editorView === 'front') && elevationPress && grabSnap)",
   "const pointHeight = view === 'top' ? prev.h : 3;",
   "if (editorView !== '3d') setEditorView('3d');",
-  "setEditorView(advancedEditor ? 'top' : '3d');"
+  "setEditorView('top');",
+  "controls.mouseButtons.MIDDLE = view === '3d' ? THREE.MOUSE.PAN : THREE.MOUSE.DOLLY",
+  "panPerspective(e.key.toLowerCase())"
 ]) assert.ok(moduleScript.includes(text),'missing editor behavior '+text);
 for(const view of ['top','side','front','3d'])
   assert.ok(html.includes('data-editor-view="'+view+'"'),'missing visible '+view+' view');

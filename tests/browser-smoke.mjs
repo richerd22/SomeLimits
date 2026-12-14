@@ -111,10 +111,14 @@ try {
   assert.match(await step(),/PLACE STATION/);
   assert.equal(await closeCircuit.isVisible(),false);
   assert.equal(await rideButton.isDisabled(),true);
-  for(const selector of ['#btnGridSnap','#btnPrimaryTangent','#nodePositionFields','#linkedPane','#buildTools','#trackLegend','#buildStep',...['top','side','front','3d'].map(v=>'[data-editor-view="'+v+'"]')])
+  for(const selector of ['#btnGridSnap','#btnPrimaryTangent','#nodePositionFields','#linkedPane','#buildTools','#trackLegend','#buildStep','[data-editor-view="front"]'])
     assert.equal(await guide.locator(selector).isVisible(),false,selector+' is hidden by default');
   assert.equal(await workshop.isVisible(),true);
   assert.equal(await workshop.getAttribute('aria-expanded'),'false');
+  const topView=guide.locator('[data-editor-view="top"]');
+  const perspectiveView=guide.locator('[data-editor-view="3d"]');
+  assert.equal(await topView.getAttribute('aria-pressed'),'true','cold editor starts on TOP');
+  assert.equal(await perspectiveView.isVisible(),true,'3D is one click from TOP');
   const screenshots=process.env.SOMELIMITS_SCREENSHOTS;
   if(screenshots){
     await guide.waitForFunction(()=>getComputedStyle(document.getElementById('toast')).display==='none');
@@ -133,6 +137,7 @@ try {
   await guide.locator('#btnRedo').click();
   assert.deepEqual(await guideState(),starter);
   await guide.locator('#btnUndo').click();
+  await perspectiveView.click();
   await guide.locator('#btnFrame').click();
   await guide.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const {ground,projectCap}=await guide.evaluate(async()=>{
@@ -189,6 +194,15 @@ try {
   assert.match(await step(),/TEST RIDE/);
   const editorLabel = guide.locator('#hLabel');
   await guide.waitForFunction(()=>document.getElementById('hLabel').textContent === '3.0 m');
+  const beforePan = await editorLabel.boundingBox();
+  await guide.keyboard.press('d');
+  await guide.waitForFunction(x=>Math.abs(document.getElementById('hLabel').getBoundingClientRect().x-x)>5,beforePan.x);
+  const afterKey = await editorLabel.boundingBox();
+  await guide.mouse.move(760,520);
+  await guide.mouse.down({button:'middle'});
+  await guide.mouse.move(815,520,{steps:4});
+  await guide.mouse.up({button:'middle'});
+  await guide.waitForFunction(x=>Math.abs(document.getElementById('hLabel').getBoundingClientRect().x-x)>5,afterKey.x);
   await editorLabel.waitFor({state:'visible'});
   const beforeRide = await editorLabel.boundingBox();
   await rideButton.click();
@@ -216,17 +230,18 @@ try {
   await guide.reload();
   await guide.waitForFunction(()=>window.__slBooted);
   assert.equal(await workshop.getAttribute('aria-expanded'),'false','Workshop starts closed even on return visits');
-  assert.equal(await guide.locator('[data-editor-view="3d"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await topView.getAttribute('aria-pressed'),'true');
   assert.equal((await guideState()).building,false,'reload keeps the autosaved circuit');
   await workshop.click();
   assert.equal(await guide.locator('#btnGridSnap').textContent(),'snap: 1m');
-  await sideView.click();
+  const frontView=guide.locator('[data-editor-view="front"]');
+  await frontView.click();
   await workshop.click();
   assert.equal(await guide.locator('#btnGridSnap').isVisible(),false);
   assert.equal(await guide.locator('#linkedPane').isVisible(),false);
-  assert.equal(await guide.locator('[data-editor-view="3d"]').getAttribute('aria-pressed'),'true');
-  await guide.keyboard.press('2');
-  assert.equal(await guide.locator('[data-editor-view="3d"]').getAttribute('aria-pressed'),'true',
+  assert.equal(await topView.getAttribute('aria-pressed'),'true');
+  await guide.keyboard.press('3');
+  assert.equal(await topView.getAttribute('aria-pressed'),'true',
     'drawing shortcuts cannot bypass the Workshop door');
   assert.deepEqual(guideErrors,[]);
   console.log('PASS Workshop: optional drafting, SIDE return, snap preference and closed on reload');
@@ -236,6 +251,7 @@ try {
   const desktop=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1,acceptDownloads:true});
   const p=await desktop.newPage();
   const deskErrors=await prepare(p);
+  await p.locator('[data-editor-view="3d"]').click();
   await p.locator('[data-preset="classic"]').click();
   const supports=await p.evaluate(()=>window.__slSupports);
   assert.ok(supports && supports.centreBruteUpperBound>0,'supports not generated');
@@ -581,9 +597,9 @@ try {
   assert.equal(dims.cssW,390,'mobile layout viewport expanded unexpectedly');
   assert.equal(dims.backingW,780,'3x device must draw at capped 2x DPR');
   assert.equal(dims.backingH,1688,'mobile canvas height must cap at 2x');
-  assert.equal(await mp.locator('[data-editor-view="3d"]').getAttribute('aria-pressed'),'true',
+  assert.equal(await mp.locator('[data-editor-view="top"]').getAttribute('aria-pressed'),'true',
     'new coaster starts in the direct editor');
-  assert.equal(await mp.locator('[data-editor-view="side"]').isVisible(),false);
+  assert.equal(await mp.locator('[data-editor-view="front"]').isVisible(),false);
   const blank=await mp.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')));
   assert.equal(blank.building,true);
   assert.equal(blank.nodes.length,0,'new must begin with an empty plot');
@@ -596,6 +612,7 @@ try {
   }));
   console.log('MOBILE BLUEPRINT DOCK '+JSON.stringify(centerHit));
   assert.equal(centerHit.tag,'CANVAS','editor view/build dock must not block central canvas');
+  await mp.locator('[data-editor-view="3d"]').tap();
   const cdp=await mobile.newCDPSession(mp);
   const finger=(id,x,y)=>({id,x,y});
   const send=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
@@ -1439,6 +1456,7 @@ try {
     deviceScaleFactor:3,isMobile:true,hasTouch:true});
   const q=await multi.newPage();
   const multiErrors=await prepare(q);
+  await q.locator('[data-editor-view="3d"]').tap();
   await q.locator('#fileImp').setInputFiles([{
     name:'five-point-test.somelimits.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify({app:'somelimits',version:1,
