@@ -128,7 +128,9 @@
   #editorDock #btnAdvanced{width:100%;margin-top:6px}
   #editorDock button{min-width:0;margin:0;padding:8px 3px;font-size:11px;white-space:nowrap}
   body:not(.advanced) #editorDock{top:12px;bottom:auto;width:auto;padding:0;background:none;border:0}
-  body:not(.advanced) #editorDock #btnAdvanced{margin:0;padding:8px 12px}
+  body:not(.advanced) #editorDock .viewrow{display:inline-flex;vertical-align:middle}
+  body:not(.advanced) #editorDock .viewrow button{padding:8px}
+  body:not(.advanced) #editorDock #btnAdvanced{width:auto;margin:0;padding:8px 12px;vertical-align:middle}
   #editorDock button[aria-pressed=true]{background:#C6FF00;color:#101408;border-color:#C6FF00;font-weight:700}
   #editorDock #buildTools{margin-top:10px;padding-top:8px;border-top:1px solid #2b3644}
   #editorDock #dockGuide{font-size:10.5px;color:#adc0d0;line-height:1.4;margin-top:7px}
@@ -226,6 +228,8 @@
   <hr>
   <label for="inpName">coaster name</label>
   <input type="text" id="inpName" maxlength="60">
+  <label for="inpLiftSpeed">lift speed (m/s)</label>
+  <input type="number" id="inpLiftSpeed" min="3" max="20" step="any" placeholder="7 (default)">
   <div class="row" style="margin-top:6px">
     <button id="btnNew" class="primary" style="flex:1">+ new coaster</button>
   </div>
@@ -329,11 +333,11 @@
 </div>
 <div id="editorDock" aria-label="Coaster editor views and build actions">
   <div class="docktitle" data-advanced>EDITOR VIEW</div>
-  <div class="dockrow viewrow" role="group" aria-label="Choose drawing view" data-advanced>
+  <div class="dockrow viewrow" role="group" aria-label="Choose drawing view">
     <button type="button" data-editor-view="top" aria-pressed="false" title="Blueprint plan: drag nodes in X/Z">TOP</button>
     <button type="button" data-editor-view="side" aria-pressed="false" title="Side elevation: drag nodes along X and height">SIDE</button>
-    <button type="button" data-editor-view="front" aria-pressed="false" title="Front elevation: drag nodes along Z and height">FRONT</button>
-    <button type="button" data-editor-view="3d" aria-pressed="true" title="Free-orbit 3D inspection">3D</button>
+    <button type="button" data-editor-view="front" aria-pressed="false" title="Front elevation: drag nodes along Z and height" data-advanced>FRONT</button>
+    <button type="button" data-editor-view="3d" aria-pressed="true" title="Drag to orbit; middle-, right- or Shift-drag empty space to pan; WASD or arrows also pan">3D</button>
   </div>
   <div class="viewnav" role="group" aria-label="Drawing navigation" data-advanced>
     <button type="button" id="btnZoomOut" aria-label="Zoom out">−</button>
@@ -391,6 +395,7 @@
   <div role="status"><b id="buildStep" data-advanced></b><span id="buildInstruction"></span></div>
   <div class="row">
     <button id="btnStarterLoop" type="button" hidden>Starter loop</button>
+    <button id="btnVerticalLoop" type="button" hidden>Vertical loop</button>
     <button id="btnCloseCircuit" class="primary" type="button" hidden>Close circuit</button>
     <button id="btnRide" class="primary" type="button">RIDE IT</button>
   </div>
@@ -646,6 +651,30 @@ function arcOfPoint(samples, target, frac, closed, totalLen) {
   return closed ? ((s % totalLen) + totalLen) % totalLen : s;
 }
 
+function recoverMissedAutoLifts(nodes, points, samples, totalLen) {
+  const count = nodes.length;
+  const nominalSpan = totalLen / count;
+  const missed = new Map();
+  for (let i = 0; i < count; i++) {
+    const next = (i + 1) % count;
+    const rise = nodes[next].h - nodes[i].h;
+    // Leave manual and ordinary auto-lifts alone. Only recover a chain when
+    // its legacy slot is shorter than the vertical rise and misses the climb.
+    if (nodes[i].lift || rise < 8 || rise <= nominalSpan) continue;
+    const start = i === 0 ? 0 : arcOfPoint(samples, points[i], i / count, true, totalLen);
+    const end = next === 0 ? totalLen : arcOfPoint(samples, points[next], next / count, true, totalLen);
+    if (end - start < rise || (start < (i + 1) * nominalSpan && end > i * nominalSpan)) continue;
+    if (samples.some(s => s.s >= start && s.s < end && s.lift)) continue;
+    missed.set(i, {start, end});
+  }
+  if (!missed.size) return;
+  for (const s of samples) if (missed.has(s.nodeSeg)) s.lift = false;
+  for (const {start, end} of missed.values()) {
+    for (const s of samples) if (s.s >= start && s.s < end) s.lift = true;
+  }
+  samples[SAMPLES].lift = samples[0].lift;
+}
+
 /* Build the sampled track: closed Catmull-Rom, parallel-transport
    (rotation-minimizing) frames, banking rolled on top. */
 function computeTrack(nodes) {
@@ -717,6 +746,7 @@ function computeTrack(nodes) {
     samples.push({pos: p.clone(), tan, up, side, s: dist, lift, bankDeg, nodeSeg: i0});
   }
   const totalLen = dist;
+  recoverMissedAutoLifts(nodes, pts, samples, totalLen);
   /* the station's real address on the loop. this was the
      (stIdx / N) fraction until round 6 - on an uneven layout
      with the station reassigned off node 0, the platform, the
@@ -787,10 +817,16 @@ function trackData(nodes, track) {
 }
 
 /* ---------------- ride physics ---------------- */
-function createRide(track) {
+// Optional per-coaster chain speed. Legacy layouts use the exact default integrator.
+function liftSpeedOption(value) {
+  return Number.isFinite(value) && value >= 3 && value <= 20 && value !== LIFT_SPEED
+    ? {liftSpeed: value} : {};
+}
+function createRide(track, liftSpeed) {
   return {
     s: track.stationS, v: 0, traveled: 0, time: 0, // ROUND 17 REVERT: trains dispatch from rest again (ChatGPT's rolling 6.5 m/s dispatch moved every fingerprint)
     running: true, finished: false,
+    liftSpeed: liftSpeedOption(liftSpeed).liftSpeed ?? LIFT_SPEED,
     maxV: 0, maxG: 1, minG: 1, airtime: 0, gSmooth: 1, gVert: 1, gLat: 0,
     /* Live instrumentation only; never affects acceleration or braking.
        A 1.2m/s minimum-speed assist exists in this simple simulator.
@@ -803,6 +839,7 @@ function createRide(track) {
 function stepRide(track, ride, dt) {
   if (!ride.running || ride.finished) return;
   const total = track.totalLen;
+  const chainSpeed = ride.liftSpeed ?? LIFT_SPEED;
   const SUB = Math.max(1, Math.ceil(dt / (1 / 240)));
   const h = dt / SUB;
   for (let k = 0; k < SUB; k++) {
@@ -812,7 +849,7 @@ function stepRide(track, ride, dt) {
     let a = -GRAV * dhds - 0.005 * ride.v * Math.abs(ride.v);
     if (ride.v > 0.01) a -= 0.05; // rolling friction only while moving
     ride.v += a * h;
-    if (here.lift && dhds > 0.01 && ride.v < LIFT_SPEED) ride.v = LIFT_SPEED; // uphill chain
+    if (here.lift && dhds > 0.01 && ride.v < chainSpeed) ride.v = chainSpeed; // uphill chain
     const dLeft = ((track.stationS - ride.s) % total + total) % total;
     if (here.brake) {
       const vT = THREE.MathUtils.clamp(dLeft * 0.25, 1.1, 6);
@@ -889,7 +926,7 @@ function lapInsight(ride) {
 }
 
 /* ---------------- formats: json / csv / share link ---------------- */
-function serializeCoaster(name, nodes) {
+function serializeCoaster(name, nodes, liftSpeed) {
   /* export the sanitized form: every node carrying the same keys
      in the same order. import sanitizes anyway, so without this
      an export -> import -> export round-trip quietly changed the
@@ -897,12 +934,12 @@ function serializeCoaster(name, nodes) {
      canonical out, canonical in - the round-trip is a fixed
      point. (round-7 audit catch.) */
   const clean = sanitizeNodes(nodes);
-  return JSON.stringify({app: 'somelimits', version: 1, name, nodes: clean || nodes}, null, 1);
+  return JSON.stringify({app: 'somelimits', version: 1, name, nodes: clean || nodes, ...liftSpeedOption(liftSpeed)}, null, 1);
 }
-function serializeDraft(name, nodes) {
+function serializeDraft(name, nodes, liftSpeed) {
   return JSON.stringify({
     app: 'somelimits', version: 1, name: String(name || 'new coaster').slice(0, 60),
-    building: true, nodes: sanitizeDraftNodes(nodes)
+    building: true, nodes: sanitizeDraftNodes(nodes), ...liftSpeedOption(liftSpeed)
   }, null, 1);
 }
 function parseCoasterJSON(text) {
@@ -910,12 +947,12 @@ function parseCoasterJSON(text) {
   /* An open draft with four or more nodes must still import as open. */
   if (data && data.app === 'somelimits' && data.building === true) {
     const draft = sanitizeDraftNodes(data.nodes);
-    return draft && {name: String(data.name || 'new coaster').slice(0, 60), nodes: draft, building: true};
+    return draft && {name: String(data.name || 'new coaster').slice(0, 60), nodes: draft, building: true, ...liftSpeedOption(data.liftSpeed)};
   }
   if (Array.isArray(data)) { const n = sanitizeNodes(data); return n && {name: 'imported coaster', nodes: n}; }
   if (data && Array.isArray(data.nodes)) {
     const n = sanitizeNodes(data.nodes);
-    return n && {name: String(data.name || 'imported coaster').slice(0, 60), nodes: n};
+    return n && {name: String(data.name || 'imported coaster').slice(0, 60), nodes: n, ...liftSpeedOption(data.liftSpeed)};
   }
   return null;
 }
@@ -951,9 +988,9 @@ function parseCSV(text) {
   nodes[low].station = true;
   return sanitizeNodes(nodes);
 }
-function encodeCoaster(name, nodes) {
+function encodeCoaster(name, nodes, liftSpeed) {
   const clean = sanitizeNodes(nodes);   // canonical form, same as serializeCoaster
-  const json = JSON.stringify({name, nodes: clean || nodes});
+  const json = JSON.stringify({name, nodes: clean || nodes, ...liftSpeedOption(liftSpeed)});
   const bytes = new TextEncoder().encode(json);
   let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -965,7 +1002,7 @@ function decodeCoaster(str) {
     const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
     const data = JSON.parse(new TextDecoder().decode(bytes));
     const n = data && sanitizeNodes(data.nodes);
-    return n && {name: String(data.name || 'shared coaster').slice(0, 60), nodes: n};
+    return n && {name: String(data.name || 'shared coaster').slice(0, 60), nodes: n, ...liftSpeedOption(data.liftSpeed)};
   } catch { return null; }
 }
 /* === CORE END === */
@@ -975,6 +1012,7 @@ function decodeCoaster(str) {
    ================================================================ */
 let nodes = [];
 let trackName = 'new coaster';
+let liftSpeed;
 let selected = 0;
 let mode = 'edit';           // 'edit' | 'ride'
 let viewMode = 'pov';        // 'pov' | 'chase' | 'orbit'
@@ -2240,6 +2278,7 @@ function setEditorView(view) {
   controls.zoomToCursor = view === '3d'; // 2D wheel zoom stays centered, no sideways drift
   controls.mouseButtons.LEFT = view === '3d' ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
   controls.mouseButtons.RIGHT = THREE.MOUSE.PAN;
+  controls.mouseButtons.MIDDLE = view === '3d' ? THREE.MOUSE.PAN : THREE.MOUSE.DOLLY;
   controls.touches.ONE = view === '3d' ? THREE.TOUCH.ROTATE : THREE.TOUCH.PAN;
   controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
   controls.update();
@@ -2253,7 +2292,7 @@ function setEditorView(view) {
     top: 'TOP: draw turns at the endpoint height. Empty drag pans, wheel/pinch zooms.',
     side: 'SIDE: tap empty drawing to ADD track at exact X/height; drag dots to refine.',
     front: 'FRONT: tap empty drawing to ADD track at exact Z/height; drag dots to refine.',
-    '3d': '3D: drag to orbit; right-drag to pan; scroll to zoom.'
+    '3d': '3D: drag to orbit; middle-drag or WASD to pan; scroll to zoom.'
   };
   $('dockGuide').textContent = guide[view] + (primaryTangentLocked && view !== '3d' ?
     ' Gold guide: tangent lock is on.' : '');
@@ -2453,6 +2492,7 @@ function syncBuildUI() {
   if (snapRing.visible) snapRing.position.set(entry.x, 0.12, entry.z);
   $('btnCloseCircuit').hidden = !closable;
   $('btnStarterLoop').hidden = !building || nodes.length > 0;
+  $('btnVerticalLoop').hidden = !building;
   $('btnRide').disabled = building;
   els.station.disabled = building;
   $('buildTools').style.display = mode === 'edit' && building ? 'block' : 'none';
@@ -2653,14 +2693,38 @@ function closeLoop() {
     toast('circuit closed - she is rideable. blue grip on a point banks it. RIDE IT when ready.', 4200);
   }
 }
-function addStarterLoop() {
+function addStarterLoop(preset = PRESETS.oval) {
   if (mode !== 'edit' || !building || nodes.length) return;
-  nodes = structuredClone(PRESETS.oval);
+  nodes = structuredClone(preset);
   selected = 0;
   building = false;
   buildTrack();
   commit();
   frameTrack();
+}
+function addVerticalLoop() {
+  if (mode !== 'edit' || !building) return;
+  if (!nodes.length) { addStarterLoop(PRESETS.loop); return; }
+  const end = nodes.at(-1), prev = nodes.at(-2);
+  let dx = prev ? end.x - prev.x : 0, dz = prev ? end.z - prev.z : -1;
+  if (Math.hypot(dx, dz) < 0.1) { dx = 0; dz = -1; }
+  const run = Math.hypot(dx, dz);
+  const entry = PRESETS.loop[5];
+  const loop = PRESETS.loop.slice(6, 16).map(n => {
+    const forward = entry.z - n.z, lateral = n.x - entry.x;
+    return {
+      x: end.x + (forward * dx - lateral * dz) / run,
+      z: end.z + (forward * dz + lateral * dx) / run,
+      h: Math.max(3, end.h + n.h - entry.h), bank: n.bank
+    };
+  });
+  if (loop.some(n => Math.abs(n.x) > 150 || Math.abs(n.z) > 150 || n.h > 80)) {
+    toast('the loop needs more room - move or lower the last point.');
+    return;
+  }
+  nodes.push(...loop);
+  selected = nodes.length - 1;
+  buildTrack(); commit(); frameTrack();
 }
 
 /* top-down blueprint thumbnail (2D canvas drawing of the layout) */
@@ -2712,7 +2776,7 @@ function fmtTime(sec) {
 /* Every new/restarted lap deserves fresh train stats AND a fresh
    graph; restarting from the HUD used to keep the previous trace. */
 function resetLapState() {
-  ride = createRide(track);
+  ride = createRide(track, liftSpeed);
   lapShown = false;
   gHist.length = 0;
 }
@@ -2786,7 +2850,7 @@ function poseRide(dt) {
   hud.max.textContent = Math.round(ride.maxV * 3.6);
   /* ROUND 18 (Grain): say when the chain is doing the work, and how
      fast - the lift should read as a machine hauling you, not as the
-     game going slow. Chain speed is LIFT_SPEED (25 km/h since R17). */
+     game going slow. */
   const liftEl = $('hudLift');
   if (liftEl) {
     if (sm.lift && ride.v > 0.5) { liftEl.style.display = 'block'; liftEl.textContent = 'on the lift chain - ' + Math.round(ride.v * 3.6) + ' km/h, climbing to ' + sm.pos.y.toFixed(0) + ' m'; }
@@ -2859,7 +2923,8 @@ $('btnRide').addEventListener('click', startRide);
 $('btnCloseCircuit').addEventListener('click', () => {
   if (mode === 'edit' && canClose()) closeLoop();
 });
-$('btnStarterLoop').addEventListener('click', addStarterLoop);
+$('btnStarterLoop').addEventListener('click', () => addStarterLoop());
+$('btnVerticalLoop').addEventListener('click', addVerticalLoop);
 $('btnView').addEventListener('click', () => { if (mode === 'ride') cycleView(); });
 $('btnEdit').addEventListener('click', () => setMode('edit'));
 $('btnRestart').addEventListener('click', resetLapState);
@@ -2983,7 +3048,7 @@ let history = [], hIndex = -1;
    share link, NL2 CSV and JSON export document schemas stay untouched.
    Otherwise undoing then redoing a DROP leaves the selection on the
    penultimate point and the next arrow edits the wrong control node. */
-function snapshot() { return {name: trackName, nodes: structuredClone(nodes), building, selected}; }
+function snapshot() { return {name: trackName, nodes: structuredClone(nodes), building, selected, ...liftSpeedOption(liftSpeed)}; }
 function commit() {
   history = history.slice(0, hIndex + 1);
   history.push(snapshot());
@@ -2994,6 +3059,7 @@ function commit() {
 }
 function applyState(st) {
   trackName = st.name; nodes = structuredClone(st.nodes);
+  liftSpeed = st.liftSpeed;
   building = !!st.building;
   selected = nodes.length ?
     THREE.MathUtils.clamp(Number.isInteger(st.selected) ? st.selected : selected, 0, nodes.length - 1) : 0;
@@ -3031,7 +3097,7 @@ const AUTOSAVE_WARNING = 'autosave failed - export JSON before closing this tab.
 let autosaveFailed = false;
 function autosave() {
   try {
-    localStorage.setItem('somelimits-autosave-v1', JSON.stringify({name: trackName, nodes, building}));
+    localStorage.setItem('somelimits-autosave-v1', JSON.stringify({name: trackName, nodes, building, ...liftSpeedOption(liftSpeed)}));
     if (autosaveFailed) {
       autosaveFailed = false;
       if (els.saveMsg.textContent === AUTOSAVE_WARNING) els.saveMsg.textContent = 'autosave working again.';
@@ -3058,6 +3124,7 @@ function syncPrimaryTangentAvailability() {
 }
 function syncPanel() {
   syncPrimaryTangentAvailability();
+  syncLiftSpeedInput();
   const n = nodes[selected];
   els.name.value = trackName;
   /* An empty draft is a real document, but it has no node to edit.
@@ -3155,6 +3222,18 @@ els.station.addEventListener('change', () => {
   if (assignStation(nodes, selected, true)) { buildTrack(); commit(); }
 });
 els.name.addEventListener('change', () => { trackName = els.name.value.trim() || 'untitled coaster'; commit(); });
+function syncLiftSpeedInput() { $('inpLiftSpeed').value = liftSpeed ?? ''; }
+$('inpLiftSpeed').addEventListener('change', e => {
+  const value = e.target.valueAsNumber;
+  if (e.target.validity.badInput || (e.target.value !== '' && !e.target.validity.valid)) {
+    syncLiftSpeedInput();
+    toast('lift speed must be between 3 and 20 m/s.');
+    return;
+  }
+  const next = liftSpeedOption(value).liftSpeed;
+  if (next !== liftSpeed) { liftSpeed = next; commit(); }
+  syncLiftSpeedInput();
+});
 
 /* Extension is relative to the end, not the dirt below it.
    A lift crest needs a level continuation first; choose DROP intentionally. */
@@ -3445,6 +3524,7 @@ document.querySelectorAll('[data-preset]').forEach(btn => btn.addEventListener('
     presetArmBtn = null; presetArmUntil = 0;
   }
   nodes = structuredClone(PRESETS[btn.dataset.preset]);
+  liftSpeed = undefined;
   liftToastMutedUntil = performance.now() + 2500; // a loaded lift is not a newborn lift
   building = false;
   trackName = PRESET_NAMES[btn.dataset.preset] || btn.dataset.preset;
@@ -3486,11 +3566,12 @@ function newDocument() {
     $('btnNew').textContent = '+ new coaster';
   }
   nodes = [];
+  liftSpeed = undefined;
   building = true;
   trackName = 'new coaster';
   selected = 0;
   setMode('edit');
-  setEditorView(advancedEditor ? 'top' : '3d');
+  setEditorView('top');
   buildTrack(); resetHistory(); framePlot();
   toast('blank plot - the grid, the dirt, nothing else. click the ground to place your station.', 3600);
 }
@@ -3650,6 +3731,7 @@ function addNodeAtGround(pt) {
 }
 renderer.domElement.addEventListener('pointerdown', e => {
   if (mode !== 'edit') return;
+  if (editorView === '3d' && e.button === 1 && activePtr === null) return;
   if (activePtr !== null && e.pointerId !== activePtr) {
     /* a second finger while a gesture is owned: the gesture
        changed its mind (usually into a pinch). hand any
@@ -4153,6 +4235,7 @@ function saveToLibrary() {
   const entry = {
     id: Date.now().toString(36), name: trackName, updatedAt: new Date().toISOString(),
     nodes: structuredClone(nodes),
+    ...liftSpeedOption(liftSpeed),
     stats: {len: Math.round(st.lengthM), maxH: Math.round(st.maxHeightM * 10) / 10, count: st.nodeCount}
   };
   const existing = lib.findIndex(e => e.name === trackName);
@@ -4194,6 +4277,7 @@ function renderLib() {
         }
         libArmId = null;
         trackName = entry.name; nodes = structuredClone(entry.nodes); building = false; selected = Math.max(0, nodes.findIndex(n => n.station));
+        liftSpeed = liftSpeedOption(entry.liftSpeed).liftSpeed;
         setMode('edit'); buildTrack(); resetHistory(); frameTrack();
         $('libraryScreen').classList.remove('open');
         toast('loaded "' + entry.name + '".');
@@ -4255,11 +4339,11 @@ $('btnExportJson').addEventListener('click', () => {
   if (building) {
     /* Unfinished work is still worth backing up. This is the
        rescue route when localStorage cannot accept another edit. */
-    download(fileSlug() + '.somelimits-draft.json', serializeDraft(trackName, nodes), 'application/json');
+    download(fileSlug() + '.somelimits-draft.json', serializeDraft(trackName, nodes, liftSpeed), 'application/json');
     toast('open draft exported. you can import it and keep building.');
     return;
   }
-  download(fileSlug() + '.somelimits.json', serializeCoaster(trackName, nodes), 'application/json');
+  download(fileSlug() + '.somelimits.json', serializeCoaster(trackName, nodes, liftSpeed), 'application/json');
 });
 $('btnExportCsv').addEventListener('click', () => {
   if (building) { toast('that exports a finished circuit - close the loop first.'); return; }
@@ -4275,7 +4359,7 @@ $('btnPng').addEventListener('click', () => {
 });
 $('btnShare').addEventListener('click', async () => {
   if (building) { toast('share links carry finished circuits - close the loop first.'); return; }
-  const url = location.origin + location.pathname + '#c=' + encodeCoaster(trackName, nodes);
+  const url = location.origin + location.pathname + '#c=' + encodeCoaster(trackName, nodes, liftSpeed);
   try { await navigator.clipboard.writeText(url); toast('share link copied. the whole coaster is inside that URL.'); }
   catch { prompt('copy this link - the coaster is encoded in it:', url); }
   /* window.history, spelled out: this module's own `history` is
@@ -4296,6 +4380,7 @@ $('fileImp').addEventListener('change', e => {
     } catch {}
     if (parsed) {
       trackName = parsed.name; nodes = parsed.nodes; building = !!parsed.building;
+      liftSpeed = parsed.liftSpeed;
       selected = Math.max(0, nodes.findIndex(n => n.station));
       buildTrack(); resetHistory();
       if (building && nodes.length < 2) framePlot();
@@ -4309,6 +4394,20 @@ $('fileImp').addEventListener('change', e => {
 /* ---------------- overlays + keys ---------------- */
 $('btnManual').addEventListener('click', () => $('manualScreen').classList.add('open'));
 $('btnManualClose').addEventListener('click', () => $('manualScreen').classList.remove('open'));
+function panPerspective(key) {
+  const axes = {a:[-1,0], d:[1,0], w:[0,1], s:[0,-1],
+    arrowleft:[-1,0], arrowright:[1,0], arrowup:[0,1], arrowdown:[0,-1]};
+  const axis = axes[key];
+  if (!Array.isArray(axis)) return false;
+  camera.updateMatrixWorld();
+  const delta = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(axis[0])
+    .addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1), axis[1])
+    .multiplyScalar(camera.position.distanceTo(controls.target) * 0.045);
+  camera.position.add(delta);
+  controls.target.add(delta);
+  controls.update();
+  return true;
+}
 addEventListener('keydown', e => {
   const tag = (e.target.tagName || '').toLowerCase();
   if (tag === 'input' || tag === 'textarea') { if (e.key === 'Escape') e.target.blur(); return; }
@@ -4321,6 +4420,9 @@ addEventListener('keydown', e => {
   }
   if (mode === 'ride' && (e.key === 'c' || e.key === 'C')) cycleView();
   if (mode === 'edit') {
+    if (editorView === '3d' && controls.enabled && activePtr === null &&
+        !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('.overlay.open') &&
+        panPerspective(e.key.toLowerCase())) { e.preventDefault(); return; }
     if (e.key === 'r' || e.key === 'R') startRide();
     if (e.key === 'f' || e.key === 'F') frameTrack();
     if (e.key === 'n' || e.key === 'N') addNode();
@@ -4509,7 +4611,7 @@ $('btnAdvanced').addEventListener('click', () => {
   advancedEditor = !advancedEditor;
   syncAdvancedEditor();
   hideDraftPreview();
-  if (!advancedEditor) setEditorView('3d');
+  if (!advancedEditor && editorView === 'front') setEditorView('top');
 });
 
 /* ---------------- boot + main loop ---------------- */
@@ -4518,6 +4620,7 @@ $('btnAdvanced').addEventListener('click', () => {
   if (location.hash.startsWith('#c=')) shared = decodeCoaster(location.hash.slice(3));
   if (shared) {
     trackName = shared.name; nodes = shared.nodes;
+    liftSpeed = shared.liftSpeed;
     building = false;
     toast('a shared coaster rolled in: "' + trackName + '". it is yours now.');
   } else {
@@ -4533,11 +4636,12 @@ $('btnAdvanced').addEventListener('click', () => {
         building = true;
         trackName = String(auto.name || 'untitled coaster');
       } else if (auto && sanitizeNodes(auto.nodes)) { trackName = String(auto.name || 'untitled coaster'); nodes = sanitizeNodes(auto.nodes); building = false; }
+      if (auto && (nodes.length || auto.building)) liftSpeed = liftSpeedOption(auto.liftSpeed).liftSpeed;
     } catch {}
   }
   selected = Math.max(0, nodes.findIndex(n => n.station));
   syncAdvancedEditor();
-  buildTrack();
+  setEditorView('top');
   commit();
   frameTrack();
   window.__slBooted = true; /* the CDN watchdog above reads this */

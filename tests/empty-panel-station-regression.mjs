@@ -78,8 +78,8 @@ function runPanel(panelNodes) {
  };
  const syncPanel=new Function('nodes','selected','els','trackName','building',
    '$','track','THREE','arcOfPoint','trackData',
-   'syncPrimaryTangentAvailability',panelSrc+'\nreturn syncPanel;')(
-   panelNodes,select,els,trackName,building,$,null,{},null,null,()=>{});
+   'syncPrimaryTangentAvailability','syncLiftSpeedInput',panelSrc+'\nreturn syncPanel;')(
+   panelNodes,select,els,trackName,building,$,null,{},null,null,()=>{},()=>{});
  syncPanel();
  return {els,del};
 }

@@ -10,8 +10,8 @@ new Function(script.replace(/^import[^\n]*\n/gm,'')); // syntax of entire player
 const core=html.match(/\/\* === CORE START === \*\/([\s\S]*?)\/\* === CORE END === \*\//)?.[1];
 assert.ok(core,'core markers missing');
 const THREE={MathUtils:{clamp:(n,min,max)=>Math.max(min,Math.min(max,n))}};
-const {serializeCoaster,serializeDraft,parseCoasterJSON,sanitizeDraftNodes}=new Function(
-  'THREE',core+'\nreturn {serializeCoaster,serializeDraft,parseCoasterJSON,sanitizeDraftNodes};')(THREE);
+const {serializeCoaster,serializeDraft,parseCoasterJSON,sanitizeDraftNodes,liftSpeedOption}=new Function(
+  'THREE',core+'\nreturn {serializeCoaster,serializeDraft,parseCoasterJSON,sanitizeDraftNodes,liftSpeedOption};')(THREE);
 const original=[
  {x:17,z:-12,h:3,bank:0,station:true},
  {x:18,z:-28,h:28,bank:-55,lift:true},
@@ -40,6 +40,9 @@ for(const count of [0,1,2,3,5]){
  assert.equal(result,saved,'draft format canonical round-trip '+count+' nodes');
 }
 const completed=JSON.parse(serializeCoaster('finished coaster',original));
+assert.equal(parseCoasterJSON(serializeDraft('draft', original, 12.5)).liftSpeed,12.5);
+assert.equal(parseCoasterJSON(serializeCoaster('finished', original, 12.5)).liftSpeed,12.5);
+assert.equal(parseCoasterJSON(serializeCoaster('finished', original, '12.5')).liftSpeed,undefined);
 assert.equal(completed.building,undefined,'completed save format unchanged');
 const finished=parseCoasterJSON(JSON.stringify(completed));
 assert.equal(finished.building,undefined);
@@ -70,13 +73,14 @@ let full=false, writes=[],toasts=[];
 const storage={setItem(k,v){if(full)throw Error('quota exceeded');writes.push({k,v});}};
 const els={saveMsg:{textContent:''}};
 const toast=(msg,ms)=>toasts.push({msg,ms});
-const session=new Function('localStorage','els','toast','trackName','nodes','building',
+const session=new Function('localStorage','els','toast','trackName','nodes','building','liftSpeed','liftSpeedOption',
  autosaveCode+'\nreturn {autosave,failed:()=>autosaveFailed,warning:AUTOSAVE_WARNING};')(
- storage,els,toast,'unfinished build',original.slice(0,2),true);
+ storage,els,toast,'unfinished build',original.slice(0,2),true,14,liftSpeedOption);
 assert.equal(session.autosave(),true);
 assert.equal(session.failed(),false);
 assert.equal(writes.length,1);
 assert.equal(JSON.parse(writes[0].v).building,true,'autosave preserves open state');
+assert.equal(JSON.parse(writes[0].v).liftSpeed,14);
 full=true;
 assert.equal(session.autosave(),false);
 assert.equal(session.autosave(),false);
@@ -96,7 +100,7 @@ assert.equal(session.autosave(),false,'future failures are still announced');
 assert.equal(toasts.length,3);
 
 // Live UI is wired to the branded draft serializer and parser.
-assert.ok(script.includes("serializeDraft(trackName, nodes)"));
+assert.ok(script.includes("serializeDraft(trackName, nodes, liftSpeed)"));
 assert.ok(script.includes("nodes = parsed.nodes; building = !!parsed.building;"));
 assert.ok(script.includes("if (building && nodes.length < 2) framePlot();"));
 console.log('PASS: 0/1/2/3/5-node open drafts, canonical round-trip, finished schema, bounds/station, quota warning and recovery');
