@@ -550,7 +550,19 @@ try {
   }));
   console.log('MOBILE BLUEPRINT DOCK '+JSON.stringify(centerHit));
   assert.equal(centerHit.tag,'CANVAS','editor view/build dock must not block central canvas');
-  await mp.touchscreen.tap(195,380);
+  const cdp=await mobile.newCDPSession(mp);
+  const finger=(id,x,y)=>({id,x,y});
+  const send=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+  // An immediate first tap has no prior placement to debounce.
+  await mp.evaluate(()=>{
+    const now=performance.now;
+    document.querySelector('#app canvas').addEventListener('pointerup',()=>{
+      performance.now=()=>200;
+      queueMicrotask(()=>{performance.now=now;});
+    },{capture:true,once:true});
+  });
+  await send('touchStart',[finger(1,195,380)]);
+  await send('touchEnd',[]);
   await mp.waitForFunction(()=>{
     const doc=JSON.parse(localStorage.getItem('somelimits-autosave-v1'));
     return doc?.nodes?.length===1 && doc.nodes[0].station===true;
@@ -574,9 +586,6 @@ try {
   const original=await mp.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')));
   const station=original.nodes[0];
   const center={x:195,y:422};
-  const cdp=await mobile.newCDPSession(mp);
-  const finger=(id,x,y)=>({id,x,y});
-  const send=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
   await send('touchStart',[finger(10,center.x,center.y)]);
   await send('touchMove',[finger(10,center.x,center.y-105)]);
   await send('touchEnd',[]);

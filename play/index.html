@@ -3478,7 +3478,7 @@ function nodeRollFrame(i) {
   return {tan, up, side};
 }
 let downAt = null;       // press spot with no node under it - a ground-click candidate
-let lastGroundAdd = 0;   // so the second half of a double-click doesn't add twice
+let lastGroundAdd = -Infinity;   // so the second half of a double-click doesn't add twice
 const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 /* one press owns the edit gesture at a time (round 12). a mouse
    never notices - it is the only pointer it has. touch grows
