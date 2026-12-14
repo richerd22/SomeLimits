@@ -362,6 +362,17 @@ try {
     'tapping SIDE linked paper adds next node while retaining hidden Z');
   assert.ok(addedLinked.nodes[1].h>afterLinkedSide.nodes[0].h+1,
     'SIDE linked paper can draw an uphill segment with 3D still visible');
+  await p.locator('[data-linked-view="top"]').click();
+  await p.locator('#linkedFit').click();
+  const topPaper=await p.locator('#linkedCanvas').boundingBox();
+  await p.mouse.click(topPaper.x+topPaper.width*.8,topPaper.y+topPaper.height*.23);
+  const topExtension=await p.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')));
+  assert.equal(topExtension.nodes.length,3);
+  assert.equal(topExtension.nodes[2].h,addedLinked.nodes[1].h,
+    'linked TOP must extend at the endpoint height even when the main view is 3D');
+  await p.locator('#btnUndo').click();
+  await p.locator('[data-linked-view="side"]').click();
+  console.log('PASS linked TOP placement: preserves elevated endpoint height with primary 3D');
   /* Round 34: Shift is an explicit tangent-shaping constraint. It is
      available on the desktop drawing paper, moves only the grabbed source
      node, and must create no new curve controls or hidden node changes. */

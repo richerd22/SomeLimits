@@ -2560,8 +2560,8 @@ function buildClickAtElevation(point) {
   buildTrack(); commit();
   return true;
 }
-function buildClickAtGround(pt) {
-  const step = editorView === 'top' ? draftSnap : 0;
+function buildClickAtGround(pt, view = editorView) {
+  const step = view === 'top' ? draftSnap : 0;
   const x = draftCoordinate(pt.x, step, -150, 150);
   const z = draftCoordinate(pt.z, step, -150, 150);
   if (nodes.length === 0) {
@@ -2587,7 +2587,7 @@ function buildClickAtGround(pt) {
      horizontally from a 40m crest preserves its elevation. Switch to
      SIDE or press DROP to shape the descent; perspective ground clicks
      retain the original quick ground-level placement. */
-  const pointHeight = editorView === 'top' ? prev.h : 3;
+  const pointHeight = view === 'top' ? prev.h : 3;
   for (const n of nodes) {
     /* "too close" is a 3D question. a loop stacks points over
        the same ground on purpose - same spot, different height
@@ -2607,7 +2607,7 @@ function buildClickAtGround(pt) {
   nodes.push({x, z, h: pointHeight, bank: prev.bank});
   selected = nodes.length - 1;
   buildTrack(); commit();
-  if (nodes.length === 2) toast(editorView === 'top' ?
+  if (nodes.length === 2) toast(view === 'top' ?
     'track is growing. switch to SIDE and drag nodes upward to shape the lift. TOP lays out the route at your current height.' :
     'track is growing. drag points to shape it, drag the orange cap above a point to raise it - 8m climbs grow a lift chain. drag the blue grip round any point to bank it.', 5200);
   else if (nodes.length === 4) toast('that is enough track to come home - ' + TAP + ' the station to close the circuit.', 4200);
@@ -4327,7 +4327,7 @@ linkedPane = createLinkedDrafter({
   onPlace(view,node) {
     if(mode!=='edit'||!building)return;
     if(!nodes.length||view==='top')
-      buildClickAtGround({x:node.x,z:node.z});
+      buildClickAtGround({x:node.x,z:node.z}, view);
     else buildClickAtElevation(node); // preserve hidden coordinate
   }
 });
