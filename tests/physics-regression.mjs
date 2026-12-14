@@ -164,3 +164,13 @@ assert.ok(!sampleAt(crossing, 45).lift, 'the earlier uphill pass through the cha
 assert.ok(!sampleAt(crossing, 380).lift, 'the old equal-fraction slot is unpowered');
 assert.ok(sampleAt(crossing, 480).lift, 'the later 77 m rise gets its chain');
 console.log('PASS crossing: automatic chain follows only the later pass through its base');
+
+const seamNodes = [
+  [0,0,80], [0,-18,60], [0,-45,3], [-25,-65,3], [-55,-60,3], [-65,-35,3],
+  [-65,-8,3], [-62,20,3], [-55,40,3], [-35,50,3], [-10,50,3], [10,46,3],
+  [15,32,3], [7,18,3], [0,0.1,80]
+].map(([x,z,h],i) => ({x,z,h,bank:0,station:i === 0}));
+const seam = computeTrack(seamNodes);
+assert.ok(sampleAt(seam, seam.totalLen - 1).lift, 'the chain reaches the crest next to the closing sample');
+assert.ok(!sampleAt(seam, 1).lift, 'the chain does not wrap onto the downhill station exit');
+console.log('PASS seam: automatic chain reaches the crest without wrapping onto the next lap');
