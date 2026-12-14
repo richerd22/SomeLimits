@@ -170,7 +170,7 @@ try {
   assert.equal(await workshop.isVisible(),false);
   console.log('PASS desktop blank to first ride: 6 clicks + 1 cap drag, 0 mode choices, '+
     ((performance.now()-plotStarted)/1000).toFixed(1)+'s from blank; Workshop never opened');
-  await guide.waitForFunction(()=>document.getElementById('hudLap').textContent !== '0:00.0');
+  await guide.waitForFunction(()=>document.getElementById('hudH').textContent !== '0');
   await guide.locator('#btnExitRide').click();
   await editorLabel.waitFor({state:'visible'});
   const afterRide = await editorLabel.boundingBox();
