@@ -150,6 +150,18 @@ try {
   assert.equal((await guideState()).nodes.length,11);
   await guide.locator('#btnUndo').click();
   assert.deepEqual(await guideState(),startOfLoop);
+  for (const name of ['Helix','Corkscrew']) {
+    await guide.getByRole('button',{name,exact:true}).click();
+    const element = await guideState();
+    assert.equal(element.building,true);
+    assert.deepEqual(element.nodes.slice(0,1),startOfLoop.nodes);
+    assert.equal(element.nodes.length,14);
+    if (name === 'Corkscrew') assert.ok(element.nodes.some(n=>Math.abs(n.bank)===180));
+    else assert.ok(element.nodes.some(n=>n.h>=startOfLoop.nodes[0].h+12));
+    await guide.locator('#btnUndo').click();
+    assert.deepEqual(await guideState(),startOfLoop);
+  }
+  console.log('PASS Helix and Corkscrew extend an open track and undo in one step');
   await guide.locator('#btnUndo').click();
   await perspectiveView.click();
   await guide.locator('#btnFrame').click();

@@ -106,6 +106,37 @@ overrideFlat[1].lift = true;
 assert.equal(computeTrack(overrideFlat).poweredFlat, undefined,
   'a lift flag on a flat segment must not introduce tire-drive physics');
 
+const point = (x, z, h = 3, bank = 0) => ({x, z, h, bank});
+const approach = [{...point(0, 80), station:true}, point(0, 50), point(0, 20), point(0, 0)];
+const helix = Array.from({length:12}, (_, i) => {
+  const a = (i + 1) * Math.PI / 6;
+  return point(10 * (1 - Math.cos(a)), -10 * Math.sin(a), 3 + 40 * (i + 1) / 12);
+});
+const after = [point(0, -24, 43), point(0, -54, 43), point(-50, -60), point(-50, 80)];
+function frameAtPoint(track, node) {
+  const pos = new THREE.Vector3(node.x, node.h, node.z);
+  return track.samples.reduce((a, b) =>
+    a.pos.distanceToSquared(pos) < b.pos.distanceToSquared(pos) ? a : b);
+}
+const helixTrack = computeTrack([...approach, ...helix, ...after]);
+assert.ok(frameAtPoint(helixTrack, after[0]).up.y > 0.95,
+  'a full helix must not invert the untouched straight after it');
+assert.ok(helixTrack.samples.every(s => s.up.y > 0), 'zero-bank helix stays upright');
+assert.ok(presetLaps.loop.track.samples.some(s => s.up.y < -0.95),
+  'the genuine vertical loop still inverts');
+const cork = Array.from({length:12}, (_, i) => {
+  const a = (i + 1) * Math.PI / 6;
+  return point(4 * Math.sin(a), -(i + 1) * 3, 3 + 4 * (1 - Math.cos(a)),
+    ((30 * (i + 1) + 180) % 360) - 180);
+});
+const exit = [point(0, -44), point(0, -68), point(-45, -68), point(-45, 80)];
+for (const lead of [approach, [approach[0], point(0, 67), point(0, 63), ...approach.slice(1)]]) {
+  const corkTrack = computeTrack([...lead, ...cork, ...exit]);
+  assert.ok(frameAtPoint(corkTrack, cork[5]).up.y < -0.9, 'the corkscrew inverts at its own crest');
+  assert.ok(frameAtPoint(corkTrack, exit[0]).up.y > 0.9, 'the corkscrew leaves the exit upright');
+}
+console.log('PASS closed frames: helix exit upright, corkscrew banks stay local, vertical loop still inverts');
+
 // Legacy share bytes stay unchanged unless the coaster opts in.
 const encoded = encodeCoaster('playtest', userNodes);
 assert.deepEqual(decodeCoaster(encoded).nodes, userNodes.map(n =>
