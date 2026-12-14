@@ -145,6 +145,14 @@ const bankedHelix = helix.map((n, i) => ({...n, bank:-24 * Math.sin(Math.PI * (i
 const bankedTrack = computeTrack([...approach, ...bankedHelix, ...after]);
 assert.ok(Math.abs(frameAtPoint(bankedTrack, bankedHelix[5]).bankDeg + 24) < 1, 'helix banking stays on its authored point');
 assert.equal(frameAtPoint(bankedTrack, after[1]).bankDeg, 0, 'closing a banked helix leaves the exit straight unbanked');
+const elementSource = html.slice(html.indexOf('function trackElement('), html.indexOf('function addTrackElement('));
+const trackElement = new Function('PRESETS', elementSource + '\nreturn trackElement;')(PRESETS);
+const home = {...point(0, 0), station:true};
+const shortLoop = trackElement('loop', home);
+const closedShortLoop = computeTrack([home, ...shortLoop]);
+assert.ok(frameAtPoint(closedShortLoop, shortLoop[4]).up.y < -0.95,
+  'station, Vertical loop, Close circuit retains an inverted crown despite the steep return');
+assert.ok(frameAtPoint(closedShortLoop, home).up.y > 0.9, 'the short loop returns upright to the station');
 console.log('PASS closed frames: helix exit upright, corkscrew banks stay local, vertical loop still inverts');
 
 // Legacy share bytes stay unchanged unless the coaster opts in.

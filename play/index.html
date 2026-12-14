@@ -684,21 +684,34 @@ function stabilizeClosedFrame(tans, ups, worldUp, anchoredBank) {
   const anchor = tans.findIndex(tan => !steep(tan));
   if (anchor < 0) return;
   const bands = [];
-  let flips = 0;
   for (let i = 1; i < SAMPLES; i++) {
     if (!steep(tans[(anchor + i) % SAMPLES])) continue;
     const start = i - 1;
     while (i < SAMPLES && steep(tans[(anchor + i) % SAMPLES])) i++;
     const a = tans[(anchor + start) % SAMPLES], b = tans[(anchor + i) % SAMPLES];
     const flip = a.x * b.x + a.z * b.z < 0;
-    bands.push({start, end: i, flip});
-    if (flip) flips++;
+    bands.push({start, end: i, direction: flip ? Math.sign(tans[(anchor + start + 1) % SAMPLES].y) : 0});
+  }
+  // Pair adjacent opposite poles, favoring sustained crossings over
+  // isolated reversals on a steep return or at a cusp.
+  const poles = bands.filter(band => band.direction);
+  const pairs = poles.flatMap((a, i) => {
+    const b = poles[(i + 1) % poles.length];
+    return a.direction !== b.direction ? [{
+      a, b, strength: Math.min(a.end - a.start, b.end - b.start),
+      gap: (b.start - a.end + SAMPLES) % SAMPLES
+    }] : [];
+  }).sort((a, b) => b.strength - a.strength || a.gap - b.gap);
+  const paired = new Set();
+  for (const {a, b} of pairs) {
+    if (paired.has(a) || paired.has(b)) continue;
+    paired.add(a); paired.add(b);
   }
   const signs = new Int8Array(SAMPLES);
   let sign = 1, start = 0;
   for (const band of bands) {
     signs.fill(sign, start, band.start + 1);
-    if (band.flip && flips % 2 === 0) sign = -sign;
+    if (paired.has(band)) sign = -sign;
     start = band.end;
   }
   signs.fill(sign, start);
