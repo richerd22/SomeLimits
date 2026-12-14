@@ -69,5 +69,23 @@ both presses with the fix saved 19.0 m, with position and bank unchanged.
 The checked-in Chromium smoke covers off-center aiming with the normal
 Frame Track camera.
 
+After the cap-fix commit (`c95591e`), all 22 Node regression suites and
+desktop/mobile Chromium smoke passed. All six fingerprint values matched
+the baseline table. The cold replay reached Ride in 9.3 seconds with
+the same 6 clicks, one cap drag and zero mode choices.
+
 The production physics CORE is byte-identical to `main`. Chromium uses
 SwiftShader here; the human sound-mix and real-GPU verdicts are pending.
+
+### First push: live verification
+
+Both `https://somelimits.cold.fyi/` and `/play/` returned HTTP 200, and
+their HTML byte-matched `origin/main`, the Pages deployment source.
+Extracting the live player CORE reproduced all six baseline fingerprints.
+The feature-branch push did not deploy the candidate.
+
+Richard's decisions remain open: keep the 7.0 m/s lift or return to
+5.2 m/s (44.4 s versus 47.8 s Classic); keep the root redirect to
+`./play/` (currently preserving query and hash) or restore the copy;
+and whether to carry tracking at all. The unmerged `claude/meta-pixel`
+branch (PR #30) was not touched.
