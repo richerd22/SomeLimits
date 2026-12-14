@@ -17,3 +17,9 @@ PASS: all four preset time+speed fingerprints, custom 47.5m hill, flat crawl, li
 ```
 
 Both live paths returned HTTP 200 and byte-matched `origin/main` after the branch push. A feature-branch push doesn't publish to Pages.
+
+## Live after #55
+
+Both paths byte-matched main at `f12fbb1073f38cc387e70324d26528a7f801ad5c`. With the SDK blocked, the live player queued exactly `[["init","1106684958853714"],["track","PageView"]]`. With JavaScript disabled, an intercepted request confirmed the noscript image used the same ID and `ev=PageView`.
+
+In a separate fresh Chromium session with no request interception, `/play/`, `connect.facebook.net/en_US/fbevents.js`, and `connect.facebook.net/signals/config/1106684958853714` all returned HTTP 200. The SDK drained the queue; Chromium reported no console or page errors. No `facebook.com/tr` request or other Meta request carrying `ev=PageView` was observed through player boot and six additional seconds. SDK loading and the queue are verified; PageView transmission and ingestion are not. Events Manager access was unavailable.

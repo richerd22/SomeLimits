@@ -19,8 +19,8 @@ That runs every `tests/*-regression.mjs` file, then `tests/browser-smoke.mjs`, s
 
 | Command or suite prefix (under `tests/`) | What it covers |
 | --- | --- |
-| `node tests/physics-regression.mjs [player-html]` | Shipped CORE and six layouts; canonical save/share round trips. Omit the argument to test the checkout; supply downloaded live HTML to verify deployment. |
-| `node tests/browser-smoke.mjs` | Real Chromium DOM, WebGL, desktop/phone-emulated editing, input ownership, restore and Workshop. Three.js is intercepted to use the pinned local copy. |
+| `node tests/physics-regression.mjs [player-html]` | Shipped CORE, six exact fingerprints, Richard's two-hill layout, and canonical save/share round trips. Omit the argument to test the checkout; use the matching revision's test with downloaded live HTML to verify deployment. |
+| `node tests/browser-smoke.mjs` | Real Chromium DOM, WebGL, desktop/phone-emulated editing, input ownership, restore and Workshop. The linked-workspace check revisits the URL in a new page in the same storage context, after closing the old WebGL page. Three.js is intercepted to use the pinned local copy. |
 | `editor-runtime`, `library-render`, `draft-rescue`, `empty-panel-station`, `station-framing` | Lifecycle, storage failures, empty UI, station rules and framing. |
 | `blueprint-editor`, `drafting-snap`, `elevation-draw`, `precision-node-editor`, `section-dimensions`, `linked-drafter` | Drafting projections, placement, coordinates, tangent and continuation behavior. |
 | `direct-point-drag`, `touch-grip-size`, `touch-grip-camera`, `touch-halo-camera` | Exact edits, camera-independent mobile picking and size policies. |

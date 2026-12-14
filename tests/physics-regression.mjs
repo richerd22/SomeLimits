@@ -46,7 +46,8 @@ function lap(nodes, liftSpeed) {
     if (distanceBefore >= 323 && distanceBefore < 443) secondClimbCrawl += ride.assistSeconds - assistBefore;
   }
   assert.ok(ride.finished, 'lap never finished');
-  return {seconds:ride.time, maxKmh:Math.round(ride.maxV * 3.6), firstLift, crest, track, secondClimbCrawl};
+  return {seconds:ride.time, maxKmh:Math.round(ride.maxV * 3.6), firstLift, crest, track, secondClimbCrawl,
+    assistSeconds:ride.assistSeconds};
 }
 function near(actual, expected, tolerance, what) {
   assert.ok(Math.abs(actual - expected) <= tolerance,
@@ -142,10 +143,13 @@ const feedbackNodes = [
   [6,59.9,3,-8], [9.8,51.3,3,-8]
 ].map(([x,z,h,bank],i) => ({x,z,h,bank,station:i === 0,lift:false}));
 for (const speed of [undefined,14]) {
-  const {track, seconds, secondClimbCrawl} = lap(feedbackNodes, speed);
+  const {track, seconds, secondClimbCrawl, assistSeconds} = lap(feedbackNodes, speed);
+  assert.ok(sampleAt(track, 90).lift, 'the first chain reaches the main crest');
+  assert.ok(assistSeconds < 2, 'only the brief approach to the first chain may need assist');
   assert.ok(!sampleAt(track, 260).lift, 'do not put the second chain on the preceding flats');
   assert.ok(sampleAt(track, 350).lift, 'recover the completely missed 77 m rise');
   assert.ok(!sampleAt(track, 420).lift, 'do not extend the chain across the level crest');
   assert.ok(secondClimbCrawl < 1, 'the second climb and crest must no longer crawl');
   console.log(`PASS feedback share at ${speed ?? 7} m/s: ${seconds.toFixed(2)}s lap, ${secondClimbCrawl.toFixed(2)}s crawl from 323 to 443 m`);
+  console.log(`Feedback share total minimum-speed assist: ${assistSeconds.toFixed(2)}s`);
 }

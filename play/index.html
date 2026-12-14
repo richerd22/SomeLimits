@@ -658,13 +658,13 @@ function recoverMissedAutoLifts(nodes, points, samples, totalLen) {
   for (let i = 0; i < count; i++) {
     const next = (i + 1) % count;
     const rise = nodes[next].h - nodes[i].h;
-    // Leave manual and ordinary auto-lifts alone. Only recover a chain when
-    // its legacy slot is shorter than the vertical rise and misses the climb.
+    // An equal-distance slot shorter than the vertical rise cannot cover
+    // the climb. Extend or relocate that auto-lift if no other chain overlaps.
     if (nodes[i].lift || rise < 8 || rise <= nominalSpan) continue;
     const start = i === 0 ? 0 : arcOfPoint(samples, points[i], i / count, true, totalLen);
     const end = next === 0 ? totalLen : arcOfPoint(samples, points[next], next / count, true, totalLen);
-    if (end - start < rise || (start < (i + 1) * nominalSpan && end > i * nominalSpan)) continue;
-    if (samples.some(s => s.s >= start && s.s < end && s.lift)) continue;
+    if (end - start < rise) continue;
+    if (samples.some(s => s.s >= start && s.s < end && s.lift && s.nodeSeg !== i)) continue;
     missed.set(i, {start, end});
   }
   if (!missed.size) return;
