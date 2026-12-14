@@ -651,6 +651,30 @@ function arcOfPoint(samples, target, frac, closed, totalLen) {
   return closed ? ((s % totalLen) + totalLen) % totalLen : s;
 }
 
+function recoverMissedAutoLifts(nodes, points, samples, totalLen) {
+  const count = nodes.length;
+  const nominalSpan = totalLen / count;
+  const missed = new Map();
+  for (let i = 0; i < count; i++) {
+    const next = (i + 1) % count;
+    const rise = nodes[next].h - nodes[i].h;
+    // Leave manual and ordinary auto-lifts alone. Only recover a chain when
+    // its legacy slot is shorter than the vertical rise and misses the climb.
+    if (nodes[i].lift || rise < 8 || rise <= nominalSpan) continue;
+    const start = i === 0 ? 0 : arcOfPoint(samples, points[i], i / count, true, totalLen);
+    const end = next === 0 ? totalLen : arcOfPoint(samples, points[next], next / count, true, totalLen);
+    if (end - start < rise || (start < (i + 1) * nominalSpan && end > i * nominalSpan)) continue;
+    if (samples.some(s => s.s >= start && s.s < end && s.lift)) continue;
+    missed.set(i, {start, end});
+  }
+  if (!missed.size) return;
+  for (const s of samples) if (missed.has(s.nodeSeg)) s.lift = false;
+  for (const {start, end} of missed.values()) {
+    for (const s of samples) if (s.s >= start && s.s < end) s.lift = true;
+  }
+  samples[SAMPLES].lift = samples[0].lift;
+}
+
 /* Build the sampled track: closed Catmull-Rom, parallel-transport
    (rotation-minimizing) frames, banking rolled on top. */
 function computeTrack(nodes) {
@@ -722,6 +746,7 @@ function computeTrack(nodes) {
     samples.push({pos: p.clone(), tan, up, side, s: dist, lift, bankDeg, nodeSeg: i0});
   }
   const totalLen = dist;
+  recoverMissedAutoLifts(nodes, pts, samples, totalLen);
   /* the station's real address on the loop. this was the
      (stIdx / N) fraction until round 6 - on an uneven layout
      with the station reassigned off node 0, the platform, the

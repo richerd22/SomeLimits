@@ -35,14 +35,18 @@ function lap(nodes, liftSpeed) {
   const ride = createRide(track, liftSpeed);
   const top = Math.max(...nodes.map(n => n.h));
   let firstLift = null, crest = null;
+  let secondClimbCrawl = 0;
   for (let i = 0; i < 36000 && !ride.finished; i++) {
     const here = sampleAt(track, ride.s);
     if (firstLift === null && here.lift) firstLift = ride.time;
     if (crest === null && here.pos.y >= top - 0.5) crest = ride.time;
+    const assistBefore = ride.assistSeconds;
+    const distanceBefore = ride.traveled;
     stepRide(track, ride, 1 / 60);
+    if (distanceBefore >= 323 && distanceBefore < 443) secondClimbCrawl += ride.assistSeconds - assistBefore;
   }
   assert.ok(ride.finished, 'lap never finished');
-  return {seconds:ride.time, maxKmh:Math.round(ride.maxV * 3.6), firstLift, crest, track};
+  return {seconds:ride.time, maxKmh:Math.round(ride.maxV * 3.6), firstLift, crest, track, secondClimbCrawl};
 }
 function near(actual, expected, tolerance, what) {
   assert.ok(Math.abs(actual - expected) <= tolerance,
@@ -86,6 +90,17 @@ assert.equal(flat.track.poweredFlat, undefined,
 near(flat.seconds, 181.49, 0.15, 'flat minimum-speed lap');
 assert.equal(flat.maxKmh, 4);
 assert.equal(Math.round(flat.track.totalLen), 210, 'flat rounded track length');
+const legacyMatrix = [...Object.keys(EXPECTED).map(k => [PRESETS[k], presetLaps[k]]),
+  [userNodes, player], [flatNodes, flat]];
+assert.deepEqual(legacyMatrix.map(([,r]) => r.seconds.toFixed(2)),
+  ['44.44', '29.82', '49.04', '60.30', '87.25', '181.49']);
+for (const [nodes, result] of legacyMatrix) {
+  for (const {nodeSeg, lift} of result.track.samples) {
+    const next = (nodeSeg + 1) % nodes.length;
+    assert.equal(lift, !!nodes[nodeSeg].lift || nodes[next].h - nodes[nodeSeg].h >= 8,
+      'every matrix sample keeps its original lift flag');
+  }
+}
 const overrideFlat = flatNodes.map(n => ({...n}));
 overrideFlat[1].lift = true;
 assert.equal(computeTrack(overrideFlat).poweredFlat, undefined,
@@ -116,3 +131,21 @@ console.log('Playtest lift:', player.firstLift.toFixed(2)+'s, crest:',player.cre
 console.log('PASS opt-in lift: 7 to 14 m/s shortens climb from',
   (player.crest-player.firstLift).toFixed(2)+'s to',
   (fasterPlayer.crest-fasterPlayer.firstLift).toFixed(2)+'s');
+
+// Exact control points from the final feedback share; station first, no manual lift.
+const feedbackNodes = [
+  [6.9,24.4,3,0], [6.6,-8.4,3,0], [4.6,-45.4,59,-8], [7.2,-113.7,3,-8],
+  [51.4,-118.8,3,-8], [68.9,-85,3,-8], [70.4,-54.4,3,-8], [68.4,-8.3,80,-8],
+  [62.2,36.6,80,-8], [32.1,88.2,3,-8], [-18.4,86.1,3,-8], [-76.2,94.4,3,-8],
+  [-100.6,78.6,3,-8], [-94,55.1,3,-8], [-78.2,33.4,3,-8], [-58.9,29.2,3,-8],
+  [-41.5,42.5,3,-8], [-39.7,63.6,3,-8], [-22.2,67.1,3,-8], [-5,61.6,3,-8],
+  [6,59.9,3,-8], [9.8,51.3,3,-8]
+].map(([x,z,h,bank],i) => ({x,z,h,bank,station:i === 0,lift:false}));
+for (const speed of [undefined,14]) {
+  const {track, seconds, secondClimbCrawl} = lap(feedbackNodes, speed);
+  assert.ok(!sampleAt(track, 260).lift, 'do not put the second chain on the preceding flats');
+  assert.ok(sampleAt(track, 350).lift, 'recover the completely missed 77 m rise');
+  assert.ok(!sampleAt(track, 420).lift, 'do not extend the chain across the level crest');
+  assert.ok(secondClimbCrawl < 1, 'the second climb and crest must no longer crawl');
+  console.log(`PASS feedback share at ${speed ?? 7} m/s: ${seconds.toFixed(2)}s lap, ${secondClimbCrawl.toFixed(2)}s crawl from 323 to 443 m`);
+}
