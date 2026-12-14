@@ -322,6 +322,14 @@ try {
   assert.equal(await p.locator('#chkStation').isDisabled(),true,'station checkbox locked while building');
   assert.equal(await p.locator('#dsN').textContent(),'1','one station is one actual node');
   assert.match(await p.locator('#dsH').textContent(),/3\.0 m/,'lone station height must be real');
+  const liftSpeedInput=p.getByRole('spinbutton',{name:'lift speed (m/s)',exact:true});
+  await liftSpeedInput.fill('14');
+  await liftSpeedInput.blur();
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')).liftSpeed),14);
+  await p.locator('#btnUndo').click();
+  assert.equal(await liftSpeedInput.inputValue(),'');
+  await p.locator('#btnRedo').click();
+  assert.equal(await liftSpeedInput.inputValue(),'14');
   const downloadPending=p.waitForEvent('download');
   await p.locator('#btnExportJson').click();
   const downloaded=await downloadPending;
@@ -332,6 +340,7 @@ try {
   assert.equal(draft.app,'somelimits');
   assert.equal(draft.building,true);
   assert.equal(draft.nodes.length,1);
+  assert.equal(draft.liftSpeed,14);
   const stationBefore=draft.nodes[0];
   await p.locator('#fileImp').setInputFiles([{
     name:'restored.somelimits-draft.json',mimeType:'application/json',buffer:exported

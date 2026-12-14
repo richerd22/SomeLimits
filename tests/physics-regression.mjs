@@ -30,9 +30,9 @@ const flatNodes = [
   {x:25,z:25,h:3,bank:0}
 ];
 
-function lap(nodes) {
+function lap(nodes, liftSpeed) {
   const track = computeTrack(nodes);
-  const ride = createRide(track);
+  const ride = createRide(track, liftSpeed);
   const top = Math.max(...nodes.map(n => n.h));
   let firstLift = null, crest = null;
   for (let i = 0; i < 36000 && !ride.finished; i++) {
@@ -91,10 +91,18 @@ overrideFlat[1].lift = true;
 assert.equal(computeTrack(overrideFlat).poweredFlat, undefined,
   'a lift flag on a flat segment must not introduce tire-drive physics');
 
-// Save/share schema remains unchanged; banking stays on each node.
+// Legacy share bytes stay unchanged unless the coaster opts in.
 const encoded = encodeCoaster('playtest', userNodes);
 assert.deepEqual(decodeCoaster(encoded).nodes, userNodes.map(n =>
   ({x:n.x,z:n.z,h:n.h,bank:n.bank,lift:!!n.lift,station:!!n.station})));
+assert.equal(encodeCoaster('playtest', userNodes, 7), encoded);
+assert.equal(encodeCoaster('playtest', userNodes, 100), encoded);
+assert.equal(decodeCoaster(encoded).liftSpeed, undefined);
+const faster = decodeCoaster(encodeCoaster('playtest', userNodes, 14));
+assert.equal(faster.liftSpeed, 14);
+const fasterPlayer = lap(faster.nodes, faster.liftSpeed);
+assert.ok(fasterPlayer.crest - fasterPlayer.firstLift < player.crest - player.firstLift,
+  'a faster lift must shorten time from chain entry to crest');
 console.log('Physics fingerprint (game CORE @ 1/60s, Three.js r160):');
 for (const [name, result] of Object.entries({
   classic:presetLaps.classic, oval:presetLaps.oval, wild:presetLaps.wild,
@@ -105,3 +113,6 @@ for (const [name, result] of Object.entries({
 }
 console.log('PASS: all four preset time+speed fingerprints, custom 47.5m hill, flat crawl, lift/crest, share round-trip');
 console.log('Playtest lift:', player.firstLift.toFixed(2)+'s, crest:',player.crest.toFixed(2)+'s');
+console.log('PASS opt-in lift: 7 to 14 m/s shortens climb from',
+  (player.crest-player.firstLift).toFixed(2)+'s to',
+  (fasterPlayer.crest-fasterPlayer.firstLift).toFixed(2)+'s');

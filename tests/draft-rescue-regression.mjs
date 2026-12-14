@@ -40,6 +40,9 @@ for(const count of [0,1,2,3,5]){
  assert.equal(result,saved,'draft format canonical round-trip '+count+' nodes');
 }
 const completed=JSON.parse(serializeCoaster('finished coaster',original));
+assert.equal(parseCoasterJSON(serializeDraft('draft', original, 12.5)).liftSpeed,12.5);
+assert.equal(parseCoasterJSON(serializeCoaster('finished', original, 12.5)).liftSpeed,12.5);
+assert.equal(parseCoasterJSON(serializeCoaster('finished', original, '12.5')).liftSpeed,undefined);
 assert.equal(completed.building,undefined,'completed save format unchanged');
 const finished=parseCoasterJSON(JSON.stringify(completed));
 assert.equal(finished.building,undefined);
@@ -96,7 +99,7 @@ assert.equal(session.autosave(),false,'future failures are still announced');
 assert.equal(toasts.length,3);
 
 // Live UI is wired to the branded draft serializer and parser.
-assert.ok(script.includes("serializeDraft(trackName, nodes)"));
+assert.ok(script.includes("serializeDraft(trackName, nodes, liftSpeed)"));
 assert.ok(script.includes("nodes = parsed.nodes; building = !!parsed.building;"));
 assert.ok(script.includes("if (building && nodes.length < 2) framePlot();"));
 console.log('PASS: 0/1/2/3/5-node open drafts, canonical round-trip, finished schema, bounds/station, quota warning and recovery');

@@ -228,6 +228,8 @@
   <hr>
   <label for="inpName">coaster name</label>
   <input type="text" id="inpName" maxlength="60">
+  <label for="inpLiftSpeed">lift speed (m/s)</label>
+  <input type="number" id="inpLiftSpeed" min="3" max="20" step="any" placeholder="7 (default)">
   <div class="row" style="margin-top:6px">
     <button id="btnNew" class="primary" style="flex:1">+ new coaster</button>
   </div>
@@ -789,10 +791,16 @@ function trackData(nodes, track) {
 }
 
 /* ---------------- ride physics ---------------- */
-function createRide(track) {
+// Optional per-coaster chain speed. Legacy layouts use the exact default integrator.
+function liftSpeedOption(value) {
+  return Number.isFinite(value) && value >= 3 && value <= 20 && value !== LIFT_SPEED
+    ? {liftSpeed: value} : {};
+}
+function createRide(track, liftSpeed) {
   return {
     s: track.stationS, v: 0, traveled: 0, time: 0, // ROUND 17 REVERT: trains dispatch from rest again (ChatGPT's rolling 6.5 m/s dispatch moved every fingerprint)
     running: true, finished: false,
+    liftSpeed: liftSpeedOption(liftSpeed).liftSpeed ?? LIFT_SPEED,
     maxV: 0, maxG: 1, minG: 1, airtime: 0, gSmooth: 1, gVert: 1, gLat: 0,
     /* Live instrumentation only; never affects acceleration or braking.
        A 1.2m/s minimum-speed assist exists in this simple simulator.
@@ -805,6 +813,7 @@ function createRide(track) {
 function stepRide(track, ride, dt) {
   if (!ride.running || ride.finished) return;
   const total = track.totalLen;
+  const chainSpeed = ride.liftSpeed ?? LIFT_SPEED;
   const SUB = Math.max(1, Math.ceil(dt / (1 / 240)));
   const h = dt / SUB;
   for (let k = 0; k < SUB; k++) {
@@ -814,7 +823,7 @@ function stepRide(track, ride, dt) {
     let a = -GRAV * dhds - 0.005 * ride.v * Math.abs(ride.v);
     if (ride.v > 0.01) a -= 0.05; // rolling friction only while moving
     ride.v += a * h;
-    if (here.lift && dhds > 0.01 && ride.v < LIFT_SPEED) ride.v = LIFT_SPEED; // uphill chain
+    if (here.lift && dhds > 0.01 && ride.v < chainSpeed) ride.v = chainSpeed; // uphill chain
     const dLeft = ((track.stationS - ride.s) % total + total) % total;
     if (here.brake) {
       const vT = THREE.MathUtils.clamp(dLeft * 0.25, 1.1, 6);
@@ -891,7 +900,7 @@ function lapInsight(ride) {
 }
 
 /* ---------------- formats: json / csv / share link ---------------- */
-function serializeCoaster(name, nodes) {
+function serializeCoaster(name, nodes, liftSpeed) {
   /* export the sanitized form: every node carrying the same keys
      in the same order. import sanitizes anyway, so without this
      an export -> import -> export round-trip quietly changed the
@@ -899,12 +908,12 @@ function serializeCoaster(name, nodes) {
      canonical out, canonical in - the round-trip is a fixed
      point. (round-7 audit catch.) */
   const clean = sanitizeNodes(nodes);
-  return JSON.stringify({app: 'somelimits', version: 1, name, nodes: clean || nodes}, null, 1);
+  return JSON.stringify({app: 'somelimits', version: 1, name, nodes: clean || nodes, ...liftSpeedOption(liftSpeed)}, null, 1);
 }
-function serializeDraft(name, nodes) {
+function serializeDraft(name, nodes, liftSpeed) {
   return JSON.stringify({
     app: 'somelimits', version: 1, name: String(name || 'new coaster').slice(0, 60),
-    building: true, nodes: sanitizeDraftNodes(nodes)
+    building: true, nodes: sanitizeDraftNodes(nodes), ...liftSpeedOption(liftSpeed)
   }, null, 1);
 }
 function parseCoasterJSON(text) {
@@ -912,12 +921,12 @@ function parseCoasterJSON(text) {
   /* An open draft with four or more nodes must still import as open. */
   if (data && data.app === 'somelimits' && data.building === true) {
     const draft = sanitizeDraftNodes(data.nodes);
-    return draft && {name: String(data.name || 'new coaster').slice(0, 60), nodes: draft, building: true};
+    return draft && {name: String(data.name || 'new coaster').slice(0, 60), nodes: draft, building: true, ...liftSpeedOption(data.liftSpeed)};
   }
   if (Array.isArray(data)) { const n = sanitizeNodes(data); return n && {name: 'imported coaster', nodes: n}; }
   if (data && Array.isArray(data.nodes)) {
     const n = sanitizeNodes(data.nodes);
-    return n && {name: String(data.name || 'imported coaster').slice(0, 60), nodes: n};
+    return n && {name: String(data.name || 'imported coaster').slice(0, 60), nodes: n, ...liftSpeedOption(data.liftSpeed)};
   }
   return null;
 }
@@ -953,9 +962,9 @@ function parseCSV(text) {
   nodes[low].station = true;
   return sanitizeNodes(nodes);
 }
-function encodeCoaster(name, nodes) {
+function encodeCoaster(name, nodes, liftSpeed) {
   const clean = sanitizeNodes(nodes);   // canonical form, same as serializeCoaster
-  const json = JSON.stringify({name, nodes: clean || nodes});
+  const json = JSON.stringify({name, nodes: clean || nodes, ...liftSpeedOption(liftSpeed)});
   const bytes = new TextEncoder().encode(json);
   let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -967,7 +976,7 @@ function decodeCoaster(str) {
     const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
     const data = JSON.parse(new TextDecoder().decode(bytes));
     const n = data && sanitizeNodes(data.nodes);
-    return n && {name: String(data.name || 'shared coaster').slice(0, 60), nodes: n};
+    return n && {name: String(data.name || 'shared coaster').slice(0, 60), nodes: n, ...liftSpeedOption(data.liftSpeed)};
   } catch { return null; }
 }
 /* === CORE END === */
@@ -977,6 +986,7 @@ function decodeCoaster(str) {
    ================================================================ */
 let nodes = [];
 let trackName = 'new coaster';
+let liftSpeed;
 let selected = 0;
 let mode = 'edit';           // 'edit' | 'ride'
 let viewMode = 'pov';        // 'pov' | 'chase' | 'orbit'
@@ -2715,7 +2725,7 @@ function fmtTime(sec) {
 /* Every new/restarted lap deserves fresh train stats AND a fresh
    graph; restarting from the HUD used to keep the previous trace. */
 function resetLapState() {
-  ride = createRide(track);
+  ride = createRide(track, liftSpeed);
   lapShown = false;
   gHist.length = 0;
 }
@@ -2789,7 +2799,7 @@ function poseRide(dt) {
   hud.max.textContent = Math.round(ride.maxV * 3.6);
   /* ROUND 18 (Grain): say when the chain is doing the work, and how
      fast - the lift should read as a machine hauling you, not as the
-     game going slow. Chain speed is LIFT_SPEED (25 km/h since R17). */
+     game going slow. */
   const liftEl = $('hudLift');
   if (liftEl) {
     if (sm.lift && ride.v > 0.5) { liftEl.style.display = 'block'; liftEl.textContent = 'on the lift chain - ' + Math.round(ride.v * 3.6) + ' km/h, climbing to ' + sm.pos.y.toFixed(0) + ' m'; }
@@ -2986,7 +2996,7 @@ let history = [], hIndex = -1;
    share link, NL2 CSV and JSON export document schemas stay untouched.
    Otherwise undoing then redoing a DROP leaves the selection on the
    penultimate point and the next arrow edits the wrong control node. */
-function snapshot() { return {name: trackName, nodes: structuredClone(nodes), building, selected}; }
+function snapshot() { return {name: trackName, nodes: structuredClone(nodes), building, selected, ...liftSpeedOption(liftSpeed)}; }
 function commit() {
   history = history.slice(0, hIndex + 1);
   history.push(snapshot());
@@ -2997,6 +3007,7 @@ function commit() {
 }
 function applyState(st) {
   trackName = st.name; nodes = structuredClone(st.nodes);
+  liftSpeed = st.liftSpeed;
   building = !!st.building;
   selected = nodes.length ?
     THREE.MathUtils.clamp(Number.isInteger(st.selected) ? st.selected : selected, 0, nodes.length - 1) : 0;
@@ -3034,7 +3045,7 @@ const AUTOSAVE_WARNING = 'autosave failed - export JSON before closing this tab.
 let autosaveFailed = false;
 function autosave() {
   try {
-    localStorage.setItem('somelimits-autosave-v1', JSON.stringify({name: trackName, nodes, building}));
+    localStorage.setItem('somelimits-autosave-v1', JSON.stringify({name: trackName, nodes, building, ...liftSpeedOption(liftSpeed)}));
     if (autosaveFailed) {
       autosaveFailed = false;
       if (els.saveMsg.textContent === AUTOSAVE_WARNING) els.saveMsg.textContent = 'autosave working again.';
@@ -3061,6 +3072,7 @@ function syncPrimaryTangentAvailability() {
 }
 function syncPanel() {
   syncPrimaryTangentAvailability();
+  syncLiftSpeedInput();
   const n = nodes[selected];
   els.name.value = trackName;
   /* An empty draft is a real document, but it has no node to edit.
@@ -3158,6 +3170,18 @@ els.station.addEventListener('change', () => {
   if (assignStation(nodes, selected, true)) { buildTrack(); commit(); }
 });
 els.name.addEventListener('change', () => { trackName = els.name.value.trim() || 'untitled coaster'; commit(); });
+function syncLiftSpeedInput() { $('inpLiftSpeed').value = liftSpeed ?? ''; }
+$('inpLiftSpeed').addEventListener('change', e => {
+  const value = e.target.valueAsNumber;
+  if (e.target.validity.badInput || (e.target.value !== '' && !e.target.validity.valid)) {
+    syncLiftSpeedInput();
+    toast('lift speed must be between 3 and 20 m/s.');
+    return;
+  }
+  const next = liftSpeedOption(value).liftSpeed;
+  if (next !== liftSpeed) { liftSpeed = next; commit(); }
+  syncLiftSpeedInput();
+});
 
 /* Extension is relative to the end, not the dirt below it.
    A lift crest needs a level continuation first; choose DROP intentionally. */
@@ -3448,6 +3472,7 @@ document.querySelectorAll('[data-preset]').forEach(btn => btn.addEventListener('
     presetArmBtn = null; presetArmUntil = 0;
   }
   nodes = structuredClone(PRESETS[btn.dataset.preset]);
+  liftSpeed = undefined;
   liftToastMutedUntil = performance.now() + 2500; // a loaded lift is not a newborn lift
   building = false;
   trackName = PRESET_NAMES[btn.dataset.preset] || btn.dataset.preset;
@@ -3489,6 +3514,7 @@ function newDocument() {
     $('btnNew').textContent = '+ new coaster';
   }
   nodes = [];
+  liftSpeed = undefined;
   building = true;
   trackName = 'new coaster';
   selected = 0;
@@ -4157,6 +4183,7 @@ function saveToLibrary() {
   const entry = {
     id: Date.now().toString(36), name: trackName, updatedAt: new Date().toISOString(),
     nodes: structuredClone(nodes),
+    ...liftSpeedOption(liftSpeed),
     stats: {len: Math.round(st.lengthM), maxH: Math.round(st.maxHeightM * 10) / 10, count: st.nodeCount}
   };
   const existing = lib.findIndex(e => e.name === trackName);
@@ -4198,6 +4225,7 @@ function renderLib() {
         }
         libArmId = null;
         trackName = entry.name; nodes = structuredClone(entry.nodes); building = false; selected = Math.max(0, nodes.findIndex(n => n.station));
+        liftSpeed = liftSpeedOption(entry.liftSpeed).liftSpeed;
         setMode('edit'); buildTrack(); resetHistory(); frameTrack();
         $('libraryScreen').classList.remove('open');
         toast('loaded "' + entry.name + '".');
@@ -4259,11 +4287,11 @@ $('btnExportJson').addEventListener('click', () => {
   if (building) {
     /* Unfinished work is still worth backing up. This is the
        rescue route when localStorage cannot accept another edit. */
-    download(fileSlug() + '.somelimits-draft.json', serializeDraft(trackName, nodes), 'application/json');
+    download(fileSlug() + '.somelimits-draft.json', serializeDraft(trackName, nodes, liftSpeed), 'application/json');
     toast('open draft exported. you can import it and keep building.');
     return;
   }
-  download(fileSlug() + '.somelimits.json', serializeCoaster(trackName, nodes), 'application/json');
+  download(fileSlug() + '.somelimits.json', serializeCoaster(trackName, nodes, liftSpeed), 'application/json');
 });
 $('btnExportCsv').addEventListener('click', () => {
   if (building) { toast('that exports a finished circuit - close the loop first.'); return; }
@@ -4279,7 +4307,7 @@ $('btnPng').addEventListener('click', () => {
 });
 $('btnShare').addEventListener('click', async () => {
   if (building) { toast('share links carry finished circuits - close the loop first.'); return; }
-  const url = location.origin + location.pathname + '#c=' + encodeCoaster(trackName, nodes);
+  const url = location.origin + location.pathname + '#c=' + encodeCoaster(trackName, nodes, liftSpeed);
   try { await navigator.clipboard.writeText(url); toast('share link copied. the whole coaster is inside that URL.'); }
   catch { prompt('copy this link - the coaster is encoded in it:', url); }
   /* window.history, spelled out: this module's own `history` is
@@ -4300,6 +4328,7 @@ $('fileImp').addEventListener('change', e => {
     } catch {}
     if (parsed) {
       trackName = parsed.name; nodes = parsed.nodes; building = !!parsed.building;
+      liftSpeed = parsed.liftSpeed;
       selected = Math.max(0, nodes.findIndex(n => n.station));
       buildTrack(); resetHistory();
       if (building && nodes.length < 2) framePlot();
@@ -4539,6 +4568,7 @@ $('btnAdvanced').addEventListener('click', () => {
   if (location.hash.startsWith('#c=')) shared = decodeCoaster(location.hash.slice(3));
   if (shared) {
     trackName = shared.name; nodes = shared.nodes;
+    liftSpeed = shared.liftSpeed;
     building = false;
     toast('a shared coaster rolled in: "' + trackName + '". it is yours now.');
   } else {
@@ -4554,6 +4584,7 @@ $('btnAdvanced').addEventListener('click', () => {
         building = true;
         trackName = String(auto.name || 'untitled coaster');
       } else if (auto && sanitizeNodes(auto.nodes)) { trackName = String(auto.name || 'untitled coaster'); nodes = sanitizeNodes(auto.nodes); building = false; }
+      if (auto && (nodes.length || auto.building)) liftSpeed = liftSpeedOption(auto.liftSpeed).liftSpeed;
     } catch {}
   }
   selected = Math.max(0, nodes.findIndex(n => n.station));
