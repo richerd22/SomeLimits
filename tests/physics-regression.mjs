@@ -153,3 +153,14 @@ for (const speed of [undefined,14]) {
   console.log(`PASS feedback share at ${speed ?? 7} m/s: ${seconds.toFixed(2)}s lap, ${secondClimbCrawl.toFixed(2)}s crawl from 323 to 443 m`);
   console.log(`Feedback share total minimum-speed assist: ${assistSeconds.toFixed(2)}s`);
 }
+
+const crossingNodes = [
+  [0,36,3], [0,0,3], [0,-26,6], [-50,-60,3], [-50,55,3], [50,65,3], [50,20,3],
+  [0,0,3], [5,-16,80], [23,-28,76], [40,-40,3],
+  [40,65 / 3 - 40,3], [40,130 / 3 - 40,3], [40,25,3], [20,30,3]
+].map(([x,z,h],i) => ({x,z,h,bank:0,station:i === 0}));
+const crossing = computeTrack(crossingNodes);
+assert.ok(!sampleAt(crossing, 45).lift, 'the earlier uphill pass through the chain base is unpowered');
+assert.ok(!sampleAt(crossing, 380).lift, 'the old equal-fraction slot is unpowered');
+assert.ok(sampleAt(crossing, 480).lift, 'the later 77 m rise gets its chain');
+console.log('PASS crossing: automatic chain follows only the later pass through its base');

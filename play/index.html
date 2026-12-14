@@ -619,15 +619,15 @@ function bankAt(nodes, f) {
    refine by projecting onto the touching segments. if a layout
    crosses itself exactly at the point, two samples tie at ~0 -
    the tie breaks toward the naive guess. */
-function arcOfPoint(samples, target, frac, closed, totalLen) {
+function arcOfPoint(samples, target, frac, closed, totalLen, first = 0, last = SAMPLES) {
   const approx = Math.round(frac * SAMPLES);
   let bd = Infinity;
-  for (let i = 0; i <= SAMPLES; i++) {
+  for (let i = first; i <= last; i++) {
     const d = samples[i].pos.distanceToSquared(target);
     if (d < bd) bd = d;
   }
   let bi = -1, bestKey = Infinity;
-  for (let i = 0; i < SAMPLES; i++) {
+  for (let i = first; i <= last && i < SAMPLES; i++) {
     if (samples[i].pos.distanceToSquared(target) > bd + 0.0004) continue;
     let key = Math.abs(i - approx);
     if (closed) key = Math.min(key, SAMPLES - key);
@@ -637,7 +637,7 @@ function arcOfPoint(samples, target, frac, closed, totalLen) {
   let s = samples[bi].s;
   const prev = closed ? (bi + SAMPLES - 1) % SAMPLES : bi - 1;
   for (const j of [prev, bi]) {
-    if (j < 0 || j >= SAMPLES) continue;
+    if (j < 0 || j >= SAMPLES || (first > 0 && j < first) || j + 1 > last) continue;
     const A = samples[j], B = samples[j + 1];
     const abx = B.pos.x - A.pos.x, aby = B.pos.y - A.pos.y, abz = B.pos.z - A.pos.z;
     const len2 = abx * abx + aby * aby + abz * abz;
@@ -651,7 +651,20 @@ function arcOfPoint(samples, target, frac, closed, totalLen) {
   return closed ? ((s % totalLen) + totalLen) % totalLen : s;
 }
 
-function recoverMissedAutoLifts(nodes, points, samples, totalLen) {
+function liftEndpointArc(curve, samples, point, frac, totalLen) {
+  // Find the samples bracketing this node's spline parameter, not another
+  // pass through the same spot. Project locally onto the sampled track.
+  let lo = 0, hi = SAMPLES;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (curve.getUtoTmapping(mid / SAMPLES) < frac) lo = mid;
+    else hi = mid;
+  }
+  return arcOfPoint(samples, point, frac, false, totalLen,
+    Math.max(0, lo - 1), Math.min(SAMPLES, hi + 1));
+}
+
+function recoverMissedAutoLifts(nodes, points, samples, totalLen, curve) {
   const count = nodes.length;
   const nominalSpan = totalLen / count;
   const missed = new Map();
@@ -661,8 +674,8 @@ function recoverMissedAutoLifts(nodes, points, samples, totalLen) {
     // An equal-distance slot shorter than the vertical rise cannot cover
     // the climb. Extend or relocate that auto-lift if no other chain overlaps.
     if (nodes[i].lift || rise < 8 || rise <= nominalSpan) continue;
-    const start = i === 0 ? 0 : arcOfPoint(samples, points[i], i / count, true, totalLen);
-    const end = next === 0 ? totalLen : arcOfPoint(samples, points[next], next / count, true, totalLen);
+    const start = i === 0 ? 0 : liftEndpointArc(curve, samples, points[i], i / count, totalLen);
+    const end = next === 0 ? totalLen : liftEndpointArc(curve, samples, points[next], next / count, totalLen);
     if (end - start < rise) continue;
     if (samples.some(s => s.s >= start && s.s < end && s.lift && s.nodeSeg !== i)) continue;
     missed.set(i, {start, end});
@@ -746,7 +759,7 @@ function computeTrack(nodes) {
     samples.push({pos: p.clone(), tan, up, side, s: dist, lift, bankDeg, nodeSeg: i0});
   }
   const totalLen = dist;
-  recoverMissedAutoLifts(nodes, pts, samples, totalLen);
+  recoverMissedAutoLifts(nodes, pts, samples, totalLen, curve);
   /* the station's real address on the loop. this was the
      (stIdx / N) fraction until round 6 - on an uneven layout
      with the station reassigned off node 0, the platform, the
