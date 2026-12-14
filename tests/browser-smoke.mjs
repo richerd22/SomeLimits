@@ -722,9 +722,9 @@ try {
   const gripSrcEnd=gameSource.indexOf('function buildSelectedEditHandles()',gripSrcStart);
   assert.ok(gripSrcStart>=0&&gripSrcEnd>gripSrcStart,'grip radius must be implemented once in game source');
   const gripSrc=gameSource.slice(gripSrcStart,gripSrcEnd);
-  async function loneHandlePixels(){
+  async function loneHandlePixels(targetHeight){
     await mp.evaluate(()=>document.getElementById('btnFrame').click());
-    return mp.evaluate(async (gripSrc)=>{
+    return mp.evaluate(async ({gripSrc,targetHeight})=>{
       const THREE=await import('three');
       const doc=JSON.parse(localStorage.getItem('somelimits-autosave-v1'));
       const n=doc.nodes[0];
@@ -745,12 +745,13 @@ try {
          instead of assuming the original zero-bank state. */
       const rad=THREE.MathUtils.degToRad(n.bank);
       return {cap:screen(n.x,n.h+2.4,n.z),
+              targetCap:targetHeight === undefined ? null : screen(n.x,targetHeight+2.4,n.z),
               grip:screen(n.x,n.h-Math.sin(rad)*gripRadius,
                 n.z-Math.cos(rad)*gripRadius),
               rollDown:screen(n.x,n.h-gripRadius,n.z),
               node:screen(n.x,n.h,n.z),
               gripRadius,nodeData:{...n}};
-    },gripSrc);
+    },{gripSrc,targetHeight});
   }
   const beforeCap=await mp.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')));
   const capPix=await loneHandlePixels();
@@ -878,6 +879,24 @@ try {
       'testing handles with touch taps must not commit a false edit');
   }
   console.log('PASS extreme bank screen-space picking: orange cap and blue grip remain distinct at -90, -80 and +90 degrees');
+  await mp.evaluate(()=>{
+    for (const [id,value] of [['rngB','0'],['rngH','57']]) {
+      const slider=document.getElementById(id);
+      slider.value=value;
+      slider.dispatchEvent(new Event('input',{bubbles:true}));
+      slider.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+  });
+  const exactCap=await loneHandlePixels(19);
+  const offset=-12; // start inside the touch halo, not at the cap center
+  await send('touchStart',[finger(91,exactCap.cap.x,exactCap.cap.y+offset)]);
+  assert.equal(await mp.locator('#app canvas').evaluate(el=>el.style.cursor),'ns-resize');
+  await send('touchMove',[finger(91,exactCap.targetCap.x,exactCap.targetCap.y+offset)]);
+  await send('touchEnd',[]);
+  const savedCap=await mp.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')).nodes[0]);
+  assert.deepEqual(savedCap,{...exactCap.nodeData,h:19},
+    'the projected 19m target must survive an off-center cap drag');
+  console.log('PASS off-center touch cap drag: projected 19m target saves at 19.0m');
   assert.deepEqual(mobileErrors,[],'mobile errors after precision handle and overlap touch tests');
 
   /* Round 25 genuine browser workflow: the rest of this test retained

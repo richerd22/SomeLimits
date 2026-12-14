@@ -1522,6 +1522,7 @@ function editGripRadius(n) {
   return Math.min(24, Math.max(2.6, worldPerCssPx * 44));
 }
 
+const CAP_RISE = 2.4;
 function buildSelectedEditHandles() {
   /* Elevation and blueprint points are edited directly. A perspective roll
      ring and orange height cap obscure the dot in an orthographic drawing. */
@@ -1539,7 +1540,7 @@ function buildSelectedEditHandles() {
     const poleGeo = new THREE.CylinderGeometry(0.06, 0.06, 1, 6); poleGeo.translate(0, 0.5, 0);
     const pole = new THREE.Mesh(poleGeo, new THREE.MeshBasicMaterial({color: 0x8fa3b8, transparent: true, opacity: 0.55}));
     pole.position.set(n.x, gy, n.z);
-    pole.scale.y = Math.max(0.1, n.h + 2.4 - gy);
+    pole.scale.y = Math.max(0.1, n.h + CAP_RISE - gy);
     handleGroup.add(pole);
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.45, 28),
       new THREE.MeshBasicMaterial({color: 0xe8720c, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false}));
@@ -1548,7 +1549,7 @@ function buildSelectedEditHandles() {
     handleGroup.add(ring);
     const cap = new THREE.Mesh(new THREE.SphereGeometry(0.8, 14, 10),
       new THREE.MeshStandardMaterial({color: 0xe8720c, emissive: 0x592c00, roughness: 0.4}));
-    cap.position.set(n.x, n.h + 2.4, n.z);
+    cap.position.set(n.x, n.h + CAP_RISE, n.z);
     cap.userData.heightNode = selected;
     handleGroup.add(cap);
     addHitProxy(handleGroup, cap.position, 'cap', {heightNode: selected});
@@ -3451,7 +3452,7 @@ let dragIntent = null, dragPressGround = null, dragPressHeight = 0;
 const elevationPlane = new THREE.Plane();
 let elevationPress = null;
 let primaryDragTangent = null;
-let capPressHeight = 0; // world-space grab offsets avoid first-move jumps
+const capGrabOffset = new THREE.Vector2();
 let heightDrag = -1, heightMoved = false;  // vertical cap-drag state
 const vertPlane = new THREE.Plane();       // the upright plane a cap drag runs on
 let banking = -1, bankStartX = 0, bankStartVal = 0, bankMoved = false;  // sideways bank-drag state
@@ -3535,8 +3536,9 @@ function cancelGesture() {
   if (restored) buildTrack();
   syncPanel();
 }
-function castAt(e) {
-  ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+function castAt(e, offset) {
+  ptr.set(((e.clientX + (offset?.x ?? 0)) / innerWidth) * 2 - 1,
+          -((e.clientY + (offset?.y ?? 0)) / innerHeight) * 2 + 1);
   ray.setFromCamera(ptr, camera);
 }
 /* cap vs grip arbitration (round 14): when a press - or a
@@ -3645,8 +3647,9 @@ renderer.domElement.addEventListener('pointerdown', e => {
     if (nrm.lengthSq() < 1e-6) nrm.set(0, 0, 1);
     nrm.normalize();
     vertPlane.setFromNormalAndCoplanarPoint(nrm, new THREE.Vector3(nodes[i].x, nodes[i].h, nodes[i].z));
-    const press = new THREE.Vector3();
-    capPressHeight = ray.ray.intersectPlane(vertPlane, press) ? press.y : nodes[i].h;
+    const center = projV.copy(hit.object.position).project(camera);
+    capGrabOffset.set((center.x * 0.5 + 0.5) * innerWidth - e.clientX,
+                      (-center.y * 0.5 + 0.5) * innerHeight - e.clientY);
     renderer.domElement.style.cursor = 'ns-resize';
     syncPanel();
     return;
@@ -3713,10 +3716,10 @@ renderer.domElement.addEventListener('pointerdown', e => {
 renderer.domElement.addEventListener('pointermove', e => {
   if (activePtr !== null && e.pointerId !== activePtr) return;   // a passenger finger steers nothing
   if (heightDrag >= 0) {
-    castAt(e);
+    castAt(e, capGrabOffset);
     const out = new THREE.Vector3();
     if (ray.ray.intersectPlane(vertPlane, out)) {
-      const nh = THREE.MathUtils.clamp(Math.round((grabSnap.h + out.y - capPressHeight) * 10) / 10, 1, 80);
+      const nh = THREE.MathUtils.clamp(Math.round((out.y - CAP_RISE) * 10) / 10, 1, 80);
       if (nh !== nodes[heightDrag].h) {
         nodes[heightDrag].h = nh; heightMoved = true;
         els.h.value = nh; els.hVal.textContent = nh.toFixed(1) + ' m';

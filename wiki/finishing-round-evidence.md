@@ -42,3 +42,32 @@ playtest 47.5 m shared-layout fixture; it is not a fifth in-game preset.
 
 Baseline verification after the evidence commit: all 22 Node regression
 suites and desktop/mobile Chromium smoke passed.
+
+### Direct editor and Workshop (`6482f6f`)
+
+Fresh desktop Chromium went from blank plot to Ride in 18.7 seconds:
+**6 clicks + one cap drag, zero mode choices**. There was no title click,
+and Workshop remained closed. The browser also opened Workshop, exercised
+its drafting views and checked that it closed on reload. Blank and
+close-ready screenshots: `~/somelimits-blank.png` and
+`~/somelimits-closable.png` (local session artifacts).
+
+All six fingerprint values matched the baseline table, including Classic
+44.44 / 86 / 286. All 22 Node regression suites and desktop/mobile
+Chromium smoke passed.
+
+### Orange height-cap drag
+
+On the previous commit, a 390 × 844 Chromium touch replay at a steep
+camera angle aimed the cap center at 19 m. A centered press saved 19.0 m;
+pressing 12 px above the center within the cap halo and making the same
+screen-space movement saved 25.5 m. The old calculation subtracted a fixed
+world-height offset even though perspective changes the world value of
+that pixel offset along the drag. The fix preserves the grab offset in
+screen pixels before unprojecting to the cap's actual height. Replaying
+both presses with the fix saved 19.0 m, with position and bank unchanged.
+The checked-in Chromium smoke covers off-center aiming with the normal
+Frame Track camera.
+
+The production physics CORE is byte-identical to `main`. Chromium uses
+SwiftShader here; the human sound-mix and real-GPU verdicts are pending.
