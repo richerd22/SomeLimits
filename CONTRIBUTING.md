@@ -1,10 +1,10 @@
 # Contributing
 
-SomeLimits is a single self-contained HTML file on purpose. Contributions keep it that way.
+SomeLimits is a static browser app on purpose. Contributions keep it build-free.
 
 ## Ground rules
 
-- **One file, no build step.** The game is `play/index.html`: vanilla JS in a single ES module, Three.js from a CDN. If a change needs a build pipeline, it is probably out of scope.
+- **No build step.** The game is `play/index.html` and its linked drafting module, with Three.js from a CDN. If a change needs a build pipeline, it is probably out of scope.
 - **No AI-generated imagery, ever.** Hand-drawn SVG, code-rendered geometry, or clean type only. See the policy in [wiki/admin.md](wiki/admin.md).
 - **Banking lives on the point.** Do not regress banking into separate roll-node objects.
 - **Defaults stay rideable.** A first build must not be able to stall, confuse, or dead-end because of a design choice.
@@ -13,7 +13,7 @@ SomeLimits is a single self-contained HTML file on purpose. Contributions keep i
 
 ## Before you send a change
 
-Run the no-dependency editor test with `node tests/editor-runtime-regression.mjs`. When touching ride physics, temporarily install Three.js and run `node tests/physics-regression.mjs` (see `wiki/dev.md`). GitHub Actions runs both on pull requests; they are not a game build step. See `wiki/editor-runtime.md` before changing drag scheduling, geometry ownership or library persistence.
+Run `node tests/run-all.mjs` after the [one-time setup](TESTING.md). GitHub Actions uses the same command. Keep the physics fingerprint unchanged and record the full matrix after each code change. See [editor runtime](wiki/editor-runtime.md) before changing drag scheduling, geometry ownership or library persistence.
 
 
 - Serve it locally (`python3 -m http.server 8000`, open `/play/`) and ride every preset start to finish.

@@ -224,7 +224,7 @@
     <button id="btnPanel">panel +</button>
   </div>
   <hr>
-  <label>coaster name</label>
+  <label for="inpName">coaster name</label>
   <input type="text" id="inpName" maxlength="60">
   <div class="row" style="margin-top:6px">
     <button id="btnNew" class="primary" style="flex:1">+ new coaster</button>
@@ -264,9 +264,9 @@
     <label>Z (m)<input id="inpNodeZ" aria-label="Selected node Z in metres" type="number" min="-150" max="150" step="0.1"></label>
   </div>
   <div class="sub" style="margin-top:4px" data-advanced>2D precision: arrow keys nudge 1m, Shift+arrow 5m, Option/Alt+arrow 0.1m. [ and ] select overlapping nodes. Select a segment's first point, then + node to refine along the real curve.</div>
-  <label>height <span id="hVal" class="val"></span></label>
+  <label for="rngH">height <span id="hVal" class="val" aria-hidden="true"></span></label>
   <input id="rngH" type="range" min="1" max="80" step="0.5">
-  <label>banking <span id="bVal" class="val"></span></label>
+  <label for="rngB">banking <span id="bVal" class="val" aria-hidden="true"></span></label>
   <input id="rngB" type="range" min="-180" max="180" step="1">
   <div class="sub" id="segInfo" style="margin-top:4px"></div>
   <div class="row" style="margin-top:4px">
@@ -3075,8 +3075,8 @@ function syncPanel() {
     els.idx.textContent = '-';
     els.h.value = 3;
     els.b.value = 0;
-    els.hVal.textContent = '-';
-    els.bVal.textContent = '-';
+    setRangeReadout(els.h, els.hVal, null);
+    setRangeReadout(els.b, els.bVal, null);
     els.seg.textContent = 'empty plot - click the ground to place your station.';
     els.lift.checked = false;
     els.station.checked = false;
@@ -3084,8 +3084,8 @@ function syncPanel() {
   }
   els.idx.textContent = '#' + (selected + 1) + ' of ' + nodes.length;
   els.h.value = n.h; els.b.value = n.bank;
-  els.hVal.textContent = n.h.toFixed(1) + ' m';
-  els.bVal.textContent = n.bank + ' deg';
+  setRangeReadout(els.h, els.hVal, n.h.toFixed(1) + ' m');
+  setRangeReadout(els.b, els.bVal, n.bank + ' deg');
   els.lift.checked = !!n.lift; els.station.checked = !!n.station;
   if (track) {
     const N = nodes.length;
@@ -3115,9 +3115,25 @@ function syncPanel() {
   }
 }
 
-els.h.addEventListener('input', () => { if (!nodes[selected]) return; nodes[selected].h = parseFloat(els.h.value); queueTrackPreview(); });
+function setRangeReadout(range, readout, text) {
+  readout.textContent = text ?? '-';
+  if (text === null) range.removeAttribute('aria-valuetext');
+  else range.setAttribute('aria-valuetext', text);
+}
+
+els.h.addEventListener('input', () => {
+  if (!nodes[selected]) return;
+  const h = nodes[selected].h = parseFloat(els.h.value);
+  setRangeReadout(els.h, els.hVal, h.toFixed(1) + ' m');
+  queueTrackPreview();
+});
 els.h.addEventListener('change', () => { buildTrack(); commit(); });
-els.b.addEventListener('input', () => { if (!nodes[selected]) return; nodes[selected].bank = parseInt(els.b.value); queueTrackPreview(); });
+els.b.addEventListener('input', () => {
+  if (!nodes[selected]) return;
+  const bank = nodes[selected].bank = parseInt(els.b.value);
+  setRangeReadout(els.b, els.bVal, bank + ' deg');
+  queueTrackPreview();
+});
 els.b.addEventListener('change', () => { buildTrack(); commit(); });
 els.lift.addEventListener('change', () => { if (!nodes[selected]) return; nodes[selected].lift = els.lift.checked; buildTrack(); commit(); });
 /* Exactly one station belongs to a finished coaster. The station
@@ -3757,7 +3773,8 @@ renderer.domElement.addEventListener('pointermove', e => {
       const nh = THREE.MathUtils.clamp(Math.round((out.y - CAP_RISE) * 10) / 10, 1, 80);
       if (nh !== nodes[heightDrag].h) {
         nodes[heightDrag].h = nh; heightMoved = true;
-        els.h.value = nh; els.hVal.textContent = nh.toFixed(1) + ' m';
+        els.h.value = nh;
+        setRangeReadout(els.h, els.hVal, nh.toFixed(1) + ' m');
         queueTrackPreview();
       }
     }
@@ -3776,7 +3793,8 @@ renderer.domElement.addEventListener('pointermove', e => {
       const nb = THREE.MathUtils.clamp(Math.round(-THREE.MathUtils.radToDeg(phi)), -180, 180);
       if (nb !== n.bank) {
         n.bank = nb; gripMoved = true;
-        els.b.value = nb; els.bVal.textContent = nb + ' deg';
+        els.b.value = nb;
+        setRangeReadout(els.b, els.bVal, nb + ' deg');
         queueTrackPreview();
       }
     }

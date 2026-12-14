@@ -103,6 +103,10 @@ try {
   const closeCircuit=guide.locator('#btnCloseCircuit');
   const rideButton=guide.locator('#btnRide');
   const workshop=guide.getByRole('button',{name:'Workshop',exact:true});
+  assert.equal(await guide.getByRole('textbox',{name:'coaster name',exact:true}).count(),1);
+  assert.equal(await guide.getByRole('slider',{name:'height',exact:true}).count(),1);
+  assert.equal(await guide.getByRole('slider',{name:'banking',exact:true}).count(),1);
+  console.log('PASS editor name, height and banking controls have stable accessible names');
   assert.deepEqual((await guideState()).nodes,[],'fresh load lands on the empty plot');
   assert.match(await step(),/PLACE STATION/);
   assert.equal(await closeCircuit.isVisible(),false);
@@ -130,7 +134,8 @@ try {
   assert.deepEqual(await guideState(),starter);
   await guide.locator('#btnUndo').click();
   await guide.locator('#btnFrame').click();
-  const {ground,cap}=await guide.evaluate(async()=>{
+  await guide.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const {ground,projectCap}=await guide.evaluate(async()=>{
     const THREE=await import('three');
     const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.1,1000);
     camera.position.set(52,46,74);
@@ -141,7 +146,7 @@ try {
       return [(p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2];
     };
     return {ground:[px(-28,0,22),px(-28,0,-22),px(28,0,-22),px(28,0,22)],
-      cap:[px(28,5.4,22),px(28,21.4,22)]};
+      projectCap:camera.matrixWorldInverse.clone().premultiply(camera.projectionMatrix).toArray()};
   });
   const plotStarted=performance.now();
   await guide.mouse.click(...ground[0]);
@@ -158,7 +163,18 @@ try {
   assert.equal(await closeCircuit.isVisible(),true);
   assert.equal(await rideButton.isDisabled(),true);
   await guide.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const cap=await guide.evaluate(async matrix=>{
+    const THREE=await import('three');
+    const projection=new THREE.Matrix4().fromArray(matrix);
+    const {x,z,h}=JSON.parse(localStorage.getItem('somelimits-autosave-v1')).nodes[3];
+    return [h+2.4,h+18.4].map(y=>{
+      const p=new THREE.Vector3(x,y,z).applyMatrix4(projection);
+      return [(p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2];
+    });
+  },projectCap);
   await guide.mouse.move(...cap[0]);
+  assert.equal(await guide.locator('#app canvas').evaluate(el=>el.style.cursor),'ns-resize',
+    'the pointer is over the orange height cap before starting the drag');
   await guide.mouse.down();
   await guide.mouse.move(...cap[1],{steps:5});
   await guide.mouse.up();

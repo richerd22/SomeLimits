@@ -19,18 +19,14 @@ The root `README.md` is the front door - what SomeLimits is, the design rules, a
 
 ## Running locally
 
-No build step, so running it is serving one file.
-
-Option 1, any static file server, from the repo root:
+No build step. Serve the repo with a static HTTP server:
 
 ```bash
 python3 -m http.server 8000
 # then open http://localhost:8000/play/
 ```
 
-Option 2, just open `play/index.html` as a file in a modern browser.
-
-Either way you need internet once, for the Three.js CDN (`three@0.160.0` via unpkg, wired up through an importmap). Offline after the CDN is cached is the browser's business, not a feature we promise.
+Opening `play/index.html` over `file://` is not supported: it imports `play/linked-drafter.js`. The player also loads Three.js (`three@0.160.0` via unpkg). Offline after the CDN is cached is the browser's business, not a feature we promise. See [Architecture](../ARCHITECTURE.md) and [Testing](../TESTING.md) for the current handoff.
 
 ## No build step, and why
 
