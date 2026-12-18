@@ -2,6 +2,12 @@
 
 Working on SomeLimits itself.
 
+## Start here
+
+- [Architecture and deployment commands](../ARCHITECTURE.md) explain the single-page editor, extracted CORE, saves and Pages from `main:/`. [Testing](../TESTING.md) records exact physics fingerprints and setup; run `node tests/run-all.mjs` before handing off code. [Decisions](../DECISIONS.md) tracks owner calls, closed PRs and verification gaps.
+- The [live deployment](https://somelimits.cold.fyi/play/) byte-matched both main files at `f12fbb1073f38cc387e70324d26528a7f801ad5c` after #55. Live checks confirmed the six fingerprints, the default TOP view, the Pixel queue and noscript fallback, and Richard's 115.84 s lap at 7 m/s with no second-hill crawl. Re-run the deployment commands after merges; the branch's first-hill improvement is not included in that observation.
+- [#52](https://github.com/richerd22/SomeLimits/pull/52) shipped the empty plot, one Workshop door and exact height-cap dragging. [#53](https://github.com/richerd22/SomeLimits/pull/53) shipped the [approved Pixel](meta-pixel-verification.md); [#54](https://github.com/richerd22/SomeLimits/pull/54) shipped handoff docs, the test runner and accessible exact slider readouts. [#55](https://github.com/richerd22/SomeLimits/pull/55) addressed Richard's feedback with TOP startup, SIDE/3D one click away, easier 3D pan, per-coaster chain speed, a Vertical loop action, and recovery for the missed chain on his second hill.
+
 ## Repo layout
 
 ```

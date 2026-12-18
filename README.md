@@ -86,7 +86,7 @@ python3 -m http.server 8000
 
 Use HTTP, not a `file://` URL: the browser loads a local JavaScript module in addition to Three.js (`three@0.160.0` via unpkg). No Node tools are needed to play. Saves stay in browser storage unless you export or share a layout.
 
-Taking over the repo? Start with [Architecture](ARCHITECTURE.md), [Testing](TESTING.md), and [Decisions and open work](DECISIONS.md).
+Taking over the repo? Start with the [developer handoff](wiki/dev.md#start-here) for release status, setup, testing and open work.
 
 ## Controls, briefly
 

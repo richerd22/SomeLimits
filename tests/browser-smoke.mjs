@@ -575,20 +575,24 @@ try {
     'window coordinates are validated and stored as editor-only preference');
   assert.deepEqual((await p.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')).nodes)),
     nodesBeforeWindowMove,'moving/resizing paper never alters coaster nodes or autosave');
-  await p.reload({waitUntil:'commit',timeout:15000});
-  await p.waitForFunction(()=>window.__slBooted===true,null,{timeout:14000});
-  await p.locator('#btnAdvanced').click();
-  const reloadedLayout=await p.locator('#linkedPane').boundingBox();
+  assert.deepEqual(deskErrors,[],'no errors in linked two-pane WebGL/Canvas2D workflow');
+  // Revisit in the same storage context, but retire the old WebGL renderer
+  // before waiting for the new document to boot.
+  await p.close();
+  const revisited=await desktop.newPage();
+  const revisitErrors=await prepare(revisited);
+  await revisited.locator('#btnAdvanced').click();
+  const reloadedLayout=await revisited.locator('#linkedPane').boundingBox();
   assert.ok(Math.abs(reloadedLayout.x-resizedLayout.x)<2 &&
     Math.abs(reloadedLayout.width-resizedLayout.width)<2 &&
     Math.abs(reloadedLayout.height-resizedLayout.height)<2,
     'linked paper size and position must survive reload without changing coaster');
-  assert.deepEqual((await p.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')).nodes)),
+  assert.deepEqual((await revisited.evaluate(()=>JSON.parse(localStorage.getItem('somelimits-autosave-v1')).nodes)),
     nodesBeforeWindowMove,'reload keeps source nodes identical after pane layout edits');
-  assert.equal(await p.locator('#linkedTangent').getAttribute('aria-pressed'),'true',
+  assert.equal(await revisited.locator('#linkedTangent').getAttribute('aria-pressed'),'true',
     'saved tangent workspace preference restores independently of coaster nodes');
   console.log('PASS linked workspace WINDOW: header move, corner resize, independent stored layout, and exact restored nodes after reload');
-  assert.deepEqual(deskErrors,[],'no errors in linked two-pane WebGL/Canvas2D workflow');
+  assert.deepEqual(revisitErrors,[],'no errors in the restored linked workspace');
   console.log('PASS desktop LINKED 2D+3D: SIDE+FRONT actual drags, exact hidden axes, independent main 3D view, open-track placement, Undo/Redo and toggle');
   /* A continuous desktop software-WebGL render loop can starve the
      second Chromium page on GitHub's shared CPU runner. The two user

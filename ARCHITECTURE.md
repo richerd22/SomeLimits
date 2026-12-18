@@ -27,6 +27,7 @@ Each control point holds `x`, `z`, `h` (metres), `bank` (degrees), and Boolean `
 - Autosave key `somelimits-autosave-v1`: `{name,nodes,building}`. Library key `somelimits-library-v1`: browser-only saved layouts. Use JSON export to back up a draft or move a layout between origins/devices.
 - Completed share links use `#c=` with base64url-encoded UTF-8 JSON `{name,nodes}`; no account or server fetch resolves it. The origin and full link are needed to pass the layout along. Share URLs are not private.
 - Autosave, library entries, JSON exports and share data may also store a coaster-level `liftSpeed` in m/s. A missing value uses exactly 7.0; a custom value sets the minimum speed while the chain is pulling uphill, not a maximum train speed.
+- Automatic chains normally keep the legacy equal-distance sample ownership. On a closed circuit, `recoverMissedAutoLifts` corrects a chain when the rise is at least 8 m and taller than its nominal equal-distance slot, and no other chain overlaps the physical climb. It uses the projected endpoint distances, so it can relocate a fully missed chain or extend partial coverage without changing bank attribution, geometry or the ride integrator. No new field is stored.
 - The NL2-style CSV bridge exports sampled position/up vectors and reconstructs control points on import; use JSON for a lossless round trip. Camera, selection, undo and drafting preferences are not portable coaster data.
 
 ## Deploy and verify

@@ -4,13 +4,15 @@
 
 | Decision | Status and rationale |
 | --- | --- |
-| Lift speed | Keep `LIFT_SPEED = 7.0` m/s. Classic is 44.4 s rounded to one decimal, 86 km/h, 286 m; 5.2 m/s was 47.8 s at the same speed and length. Do not add a player setting in this finishing round: it would add another control and complicate comparable fingerprints. |
+| Lift speed | Keep `LIFT_SPEED = 7.0` m/s. Classic is 44.44 s, 86 km/h, 286 m; 5.2 m/s was 47.8 s at the same speed and length. #55 added optional per-coaster `liftSpeed`; an absent value and all presets use the baseline. |
 | Root URL | Keep the redirect to `./play/` with query and hash intact. One maintained player entry point and old root share links still work. |
-| Meta Pixel | Approved for shipping as a separate, current-main implementation of #30, using ID `1106684958853714` (not the unrelated map site's ID). The player is the PageView destination, including visitors redirected from root; the redirect itself doesn't send a second event. This decision records approval, not a claim that the independent change is live before its PR merges. |
+| Meta Pixel | #53 shipped the approved ID `1106684958853714` (not the map site's ID). Only the player queues a PageView. See [live evidence and delivery limits](wiki/meta-pixel-verification.md#live-after-55). |
 
 ## Fingerprint history
 
 [Round 17](wiki/round17-lift-fingerprint.md) and [commit `60a9041`](https://github.com/richerd22/SomeLimits/commit/60a9041) are the historical record. Round 17 reverted the curve-parameter lift/bank attribution, rolling dispatch and powered-flat drive and kept 7.0 m/s chain speed. These are three separate ways a seemingly small change can move the baseline; do not reintroduce them as side effects. [PR #52](https://github.com/richerd22/SomeLimits/pull/52) shipped blank-plot entry, Workshop demotion and exact orange cap dragging without moving that baseline. See [finishing-round evidence](wiki/finishing-round-evidence.md) and [Testing](TESTING.md#sacred-baseline).
+
+#55 relocated a completely missed chain on Richard's second hill and cut the 323-443 m crawl from 99.95 s to zero. The first hill's 56 m rise had a 40.34 m legacy slot too: the chain ran from about 40-81 m on a climb spanning roughly 33-102 m. The final handoff extends the same narrow correction to partial coverage when no other chain overlaps. At 7 m/s, Richard's lap falls from 115.84 s to 95.02 s, and total minimum-speed assist from 23.71 s to 1.59 s. The remaining assist is before the first chain, not on the main climb. The six fingerprints are unchanged.
 
 ## Open PR triage
 
@@ -28,7 +30,7 @@ These earlier PRs are closed. The table records what superseded them and which i
 
 ## Known gaps
 
-- A human still needs to hear the sound mix and record a verdict. A running AudioContext only proves audio initialization.
-- Complete a ride on a real GPU, record the browser/device and verdict, and note any issue. Local SwiftShader smoke is not that check.
+- Richard marked the human audio and real-GPU checks Done. AudioContext initialization and SwiftShader smoke are separate automated checks, not substitutes for those owner checks.
+- The [unintercepted Chromium check](wiki/meta-pixel-verification.md#live-after-55) confirmed an HTTP 200 PageView beacon in headed mode; headless sent none within 10 seconds. Meta Events Manager ingestion is unverified.
 - The original `games-checkin-2026-11-27/audit-somelimits.md` was unavailable. The owner approved the Round 17 note and commit above as the substitute; don't invent findings from the missing file.
 - The measured blank-to-Ride path was automated. A returning NL1 builder's first-hand cold verdict hasn't been recorded.

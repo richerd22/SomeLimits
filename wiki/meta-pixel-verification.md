@@ -17,3 +17,9 @@ PASS: all four preset time+speed fingerprints, custom 47.5m hill, flat crawl, li
 ```
 
 Both live paths returned HTTP 200 and byte-matched `origin/main` after the branch push. A feature-branch push doesn't publish to Pages.
+
+## Live after #55
+
+Both paths byte-matched main at `f12fbb1073f38cc387e70324d26528a7f801ad5c`. With the SDK blocked, the live player queued exactly `[["init","1106684958853714"],["track","PageView"]]`. With JavaScript disabled, an intercepted request confirmed the noscript image used the same ID and `ev=PageView`.
+
+In headed Chromium with a normal Chrome UA and no request interception, the snippet queued `init` before `track`. The SDK drained both entries. The SDK, Pixel config, and `www.facebook.com/tr/` beacon with `id=1106684958853714` and `ev=PageView` all returned HTTP 200. No console or page errors were reported. In headless mode the same Chrome binary loaded the SDK and config and drained the queue, but sent no PageView beacon within 10 seconds. This verifies transmission in headed Chromium, not ingestion in Meta Events Manager.
