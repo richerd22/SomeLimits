@@ -451,14 +451,16 @@
       <li>climbs of 8 m or more get a chain automatically (the bright strip on the track). Workshop lets you force a chain after a point. Brakes are automatic before the station. A flat circuit still runs, but slowly: it relies on the simulator's minimum-speed assist.</li>
       <li>on a closed circuit, <b>double-click</b> the rail to insert a point, or click empty TOP/3D ground to insert a point into the closest section. Banking past +/-90 degrees rolls the train over - rolls are banking, loops are shapes (next section).</li>
       <li><b>drag the blue grip</b> around the selected node to bank it - the grip rides a ring around the point on the end of a bar, sitting wherever the current bank has rolled it; pull it around and the track rolls with your hand, degrees floating by the point. <b>shift-drag</b> (or right-drag) a node sideways does the same thing the old way, and the slider drives the same number; all three stay in sync.</li>
+      <li><b>read the feel line</b> under the selected point: slope, curve, speed and what your body gets, like airtime or a sideways shove, sometimes with a bank to try. it is a guess from the game's own physics, not a safety check.</li>
       <li>the point stays where you drag it. the neighbours and their banking do not shift when you let go. the track between points is smoothed by the spline, not by moving your points behind your back.</li>
       <li>press <b>RIDE IT</b> (or R). the train leaves the station, gravity does the rest, brakes bring it home.</li>
     </ul>
     <h3>loops and rolls (you will try these first)</h3>
     <ul>
+      <li><b>the quick way:</b> while the track is still open, press <b>Vertical loop</b>, <b>Helix</b> or <b>Corkscrew</b> and the whole element lands on the end of your track. it is made of ordinary points, so drag, raise and bank them like any others. Undo takes it off again. the rest of this section is how to build them by hand.</li>
       <li><b>a vertical loop is a shape, not a setting:</b> run straight, then stack points over the same ground in a circle - up one side, across the top, down the other, out the bottom. points may share a ground spot when their heights differ; the stacking is the technique, not a mistake. the <b>looper</b> preset is one, ready to ride and pull apart.</li>
       <li><b>the loop spends the drop:</b> keep the loop's top well below your highest point. the train pays for every metre of loop out of the fall before it - a loop nearly as tall as your lift ends with the train crawling over the top at walking pace. smaller loop or taller hill: those are the only fixes, same as the real ones.</li>
-      <li><b>a corkscrew is banking:</b> set four points in a row to 0, 120, -120, 0 degrees. the blend wraps the short way round, so after 120 the roll keeps turning the same direction through -120 instead of unwinding - one full roll, no menu involved.</li>
+      <li><b>a corkscrew is banking:</b> set four points in a row to 0, 120, -120, 0 degrees. the blend wraps the short way round, so after 120 the roll keeps turning the same direction through -120 instead of unwinding - one full roll.</li>
     </ul>
     <h3>riding</h3>
     <ul>
@@ -2929,7 +2931,14 @@ function addTrackElement(kind) {
   nodes.push(...points);
   selected = nodes.length - 1;
   buildTrack(); commit(); frameTrack();
-  if (editorView !== '3d') zoomEditor(0.7); // keep the open end, and room to go on, clear of the toolbar
+  if (editorView !== '3d') {
+    // Keep the open end, and room to tap the next point, clear of the toolbar
+    // (it wraps to several rows on a phone).
+    const end = nodes[selected], middle = innerHeight / 2;
+    const y = (1 - new THREE.Vector3(end.x, end.h, end.z).project(camera).y) * middle;
+    const clear = $('btnHelix').parentElement.getBoundingClientRect().bottom + 70;
+    zoomEditor(y < middle && clear < middle ? Math.min(0.7, (middle - clear) / (middle - y)) : 0.7);
+  }
 }
 
 /* top-down blueprint thumbnail (2D canvas drawing of the layout) */
@@ -4406,6 +4415,8 @@ renderer.domElement.addEventListener('contextmenu', e => { if (mode === 'edit') 
 renderer.domElement.addEventListener('dblclick', e => {
   if (mode !== 'edit' || !hitTube || building) return;
   castAt(e);
+  // Two quick taps on a handle are not a request for a hidden twin under it.
+  if (ray.intersectObjects(handleGroup.children).some(handleKind)) return;
   const hits = ray.intersectObject(hitTube);
   if (!hits.length) return;
   const p = hits[0].point;

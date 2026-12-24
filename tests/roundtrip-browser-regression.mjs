@@ -26,7 +26,18 @@ const probe = `window.__test = {
   },
   owner: () => heightDrag >= 0 ? 'cap' : gripBank >= 0 ? 'grip' : dragging >= 0 ? 'node' : 'none',
   bank: index => nodes[index].bank,
-  cancel: () => cancelGesture()
+  count: () => nodes.length,
+  rail(index) { // on screen, halfway along the rail to the next point
+    const near = track.samples.filter(s => s.nodeSeg === index), v = near[near.length >> 1].pos.clone().project(camera);
+    return {x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight};
+  },
+  // Cancelling rebuilds the handles; place them now instead of waiting for a frame.
+  cancel() { cancelGesture(); handleGroup.updateMatrixWorld(true); },
+  element(kind) {
+    const n = nodes[selected]; addTrackElement(kind); camera.updateMatrixWorld();
+    const e = nodes[selected], v = new THREE.Vector3(e.x, e.h, e.z).project(camera);
+    return {added: e !== n, y: (-v.y * 0.5 + 0.5) * innerHeight, bar: document.getElementById('btnHelix').parentElement.getBoundingClientRect().bottom};
+  }
 };
 window.__slBooted = true;`;
 const server = createServer(async (req, res) => {
@@ -98,10 +109,28 @@ try {
   await context.close(); await guest.close();
   console.log('PASS round trip: draft import, close, share link, ride and back to edit keep all 7 points exact with one station');
 
-  // Simulated phone: orbit freely, including ring edge-on (azimuth 85-100).
   const phone = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: 1});
+  // A one-click element must leave its open end tappable, not under the toolbar.
+  const build = await open(phone);
+  await build.page.evaluate(() => { document.getElementById('btnNew').click(); document.getElementById('btnNew').click(); });
+  for (const y of [560, 500, 440, 380]) { await build.page.touchscreen.tap(195, y); await build.page.waitForTimeout(150); }
+  for (const kind of ['helix', 'corkscrew']) {
+    const end = await build.page.evaluate(k => window.__test.element(k), kind);
+    assert.ok(end.added && end.y > end.bar + 40, kind + ' open end is under the toolbar: ' + JSON.stringify(end));
+  }
+  assert.deepEqual(build.errors, []);
+  console.log('PASS phone: the open end stays below the toolbar after Helix and Corkscrew');
+  await build.page.close();
+
+  // Simulated phone: orbit freely, including ring edge-on (azimuth 85-100).
   const mobile = await open(phone), p = mobile.page, cdp = await phone.newCDPSession(p);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y, id: 1, radiusX: 4, radiusY: 4, force: 1}]});
+  // Two quick taps insert a point on bare rail, never a hidden twin under a handle.
+  const twice = async at => { for (let i = 0; i < 2; i++) { await touch('touchStart', at.x, at.y); await touch('touchEnd'); } await p.waitForTimeout(300); return p.evaluate(() => window.__test.count()); };
+  const spot = await p.evaluate(() => window.__test.aim(3, 0, 85, 40, 60)), count = await p.evaluate(() => window.__test.count());
+  for (const kind of ['node', 'cap', 'grip']) assert.equal(await twice(spot[kind]), count, 'double tap on the ' + kind + ' must not add a point');
+  assert.equal(await twice(await p.evaluate(() => window.__test.rail(4))), count + 1, 'double tap on bare rail still inserts');
+  console.log('PASS double tap: inserts on bare rail, never through a handle');
   let presses = 0, worstJump = 0;
   for (const distance of [35, 110]) for (const bank of [-90, 0, 60, 150]) for (const elevation of [8, 40]) for (const azimuth of [0, 85, 200]) {
     const view = [5, bank, azimuth, elevation, distance];
@@ -119,7 +148,6 @@ try {
       }
       await p.evaluate(() => window.__test.cancel());
       await touch('touchEnd');
-      await p.evaluate(v => window.__test.aim(...v), view);
       presses++;
     }
   }

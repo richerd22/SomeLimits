@@ -30,6 +30,7 @@ Open **Workshop** for drafting views, snapping, numeric coordinates, section dim
 - Double-click the track to insert a node at that point.
 - Use + node and delete node buttons if you prefer buttons. Minimum is 4 nodes - below that, a loop stops being a loop.
 - Selected-node readout, bottom of the panel: segment length to the next node, climb to the next node, and grade. Use it when a drop feels too steep or too flat. The numbers tell you before the ride does.
+- Feel line, right under that readout: slope, curve, speed and what the riders get, sometimes with a bank to try. It is an estimate from the game's own physics, not a safety check.
 - Undo and redo work the way you expect. Buttons, plus Ctrl+Z for undo, Ctrl+Shift+Z or Ctrl+Y for redo.
 
 ## Controls
@@ -89,7 +90,8 @@ On small screens the panels stack. It still works, it is just taller.
 
 ### Inversions
 
-- There is no element menu. A loop or a roll is just shape plus banking plus speed.
+- The quick way: while the track is still open, press **Vertical loop**, **Helix** or **Corkscrew**. The whole element lands on the end of your track as ordinary points you can drag, raise and bank. Undo removes it.
+- By hand, a loop or a roll is just shape plus banking plus speed.
 - A vertical loop is a shape: run straight, then stack points over the same ground in a circle - up one side, across the top, down the other, out the bottom. Points may share a ground spot when their heights differ; the stacking is the technique. Pull the Looper preset apart to see one that works.
 - The loop spends the drop: keep the loop's top well below your highest point. The train pays for every metre of loop out of the fall before it, and a loop nearly as tall as your lift ends with the train crawling over the top at walking pace. Smaller loop or taller hill - those are the only fixes, same as the real ones.
 - A corkscrew is banking: set four points in a row to 0, 120, -120, 0 degrees. The blend wraps the short way round, so the roll keeps turning the same direction instead of unwinding.
@@ -159,7 +161,7 @@ Share links and JSON are the two real sharing formats. A screenshot is a picture
 No, and that is the point. Original code, original assets, a similar relaxed building feel. Not affiliated with NoLimits.
 
 **Does it have loops from a menu?**
-No. You are the menu. A vertical loop is points stacked in a circle over the same ground; a corkscrew is banking set 0, 120, -120, 0 across four points. See Inversions, above - and the Looper preset is a working loop you can pull apart.
+Three buttons: Vertical loop, Helix and Corkscrew. Each adds ordinary points to the end of an open track, so you can pull them apart. You can also build them by hand. A vertical loop is points stacked in a circle over the same ground; a corkscrew is banking set 0, 120, -120, 0 across four points. See Inversions, above - and the Looper preset is a working loop you can pull apart.
 
 **Where are my saves?**
 In your browser, nowhere else. localStorage, on that device. No sync, no cloud, no account. Export JSON for anything you would be sad to lose.

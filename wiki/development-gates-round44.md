@@ -45,3 +45,11 @@ Green ground, brighter sky light and lighter supports, so the track no longer si
 ## Needs the repository owner
 
 Deleting the 23 branches from PRs #1-#16 and #18-#24, and turning on *Automatically delete head branches*. All 23 heads were checked against their merged PRs, but this session's GitHub access could not delete branches or change settings.
+
+## Follow-up: three things a phone run turned up
+
+- **Hidden twin points.** Two quick taps on a point, cap or grip went through the handle to the rail behind it and inserted an extra point on top of yours. A double tap on a handle now does nothing; on bare rail it still inserts.
+- **Open end under the toolbar.** On a phone the toolbar wraps to several rows, so after Helix or Corkscrew the end of the track was hidden behind it. The view now zooms out until the end is clear.
+- **The manual** did not mention the element buttons or the feel line. It does now, and so does the player guide.
+
+All three are display or input changes. CORE is byte-identical, so the ride is unchanged.
