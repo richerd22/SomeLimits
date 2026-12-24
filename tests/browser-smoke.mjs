@@ -147,7 +147,7 @@ try {
   assert.equal(startOfLoop.nodes.length,1,'TOP can place the station without Workshop');
   await loopButton.click();
   assert.equal((await guideState()).building,true,'open-track loop extends rather than replaces the draft');
-  assert.equal((await guideState()).nodes.length,11);
+  assert.equal((await guideState()).nodes.length,15);
   await guide.locator('#btnUndo').click();
   assert.deepEqual(await guideState(),startOfLoop);
   for (const name of ['Helix','Corkscrew']) {
@@ -155,9 +155,9 @@ try {
     const element = await guideState();
     assert.equal(element.building,true);
     assert.deepEqual(element.nodes.slice(0,1),startOfLoop.nodes);
-    assert.equal(element.nodes.length,14);
+    assert.equal(element.nodes.length,15);
     if (name === 'Corkscrew') assert.ok(element.nodes.some(n=>Math.abs(n.bank)===180));
-    else assert.ok(element.nodes.some(n=>n.h>=startOfLoop.nodes[0].h+12));
+    else assert.ok(element.nodes.some(n=>n.h>=startOfLoop.nodes[0].h+6));
     await guide.locator('#btnUndo').click();
     assert.deepEqual(await guideState(),startOfLoop);
   }

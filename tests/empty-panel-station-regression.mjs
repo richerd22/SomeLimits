@@ -75,6 +75,7 @@ function runPanel(panelNodes) {
  const $=id=>{
    if(id==='btnDel')return del;
    if(id==='nodeFeel')return feel;
+   if(id==='btnBankFit'||id==='btnBankAll')return el();
    throw Error('unexpected element '+id);
  };
  const syncPanel=new Function('nodes','selected','els','trackName','building',
