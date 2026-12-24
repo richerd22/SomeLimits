@@ -26,7 +26,7 @@ The name is a dry joke: there always were some limits. We are owning them.
 
 ## Classic blueprint / elevation editor (Round 25)
 
-The editor opens on the **TOP** plan. Place and drag points, use **SIDE** to shape climbs and drops, and switch to **3D** to inspect the ride. In 3D, middle-drag, right-drag or Shift-drag empty space to pan; WASD and the arrow keys also pan. **Vertical loop** extends an open track, or loads a rideable example from an empty plot. Set **lift speed (m/s)** in the coaster panel to change the chain speed; leaving it blank keeps 7 m/s.
+The editor opens on the **TOP** plan. Place and drag points, use **SIDE** to shape climbs and drops, and switch to **3D** to inspect the ride. In 3D, middle-drag, right-drag or Shift-drag empty space to pan; WASD and the arrow keys also pan. **Vertical loop**, **Helix**, and **Corkscrew** add an element to the end of an open track; from an empty plot, **Vertical loop** loads a rideable example. Set **lift speed (m/s)** in the coaster panel to change the chain speed; leaving it blank keeps 7 m/s.
 
 Open **Workshop** for FRONT, linked panes and precision drafting. With Workshop open, 1/2/3/4 switch views and G focuses a node; Frame Track fits the layout. In TOP, new points retain the open endpoint height. The **+ LEVEL / LEFT / RIGHT / DROP** buttons make each choice explicit. See [the drafting design](wiki/blueprint-elevation-editor.md).
 
