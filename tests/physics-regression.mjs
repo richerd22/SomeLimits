@@ -154,6 +154,37 @@ const closedShortLoop = computeTrack([home, ...shortLoop]);
 assert.ok(frameAtPoint(closedShortLoop, shortLoop[4]).up.y < -0.95,
   'station, Vertical loop, Close circuit retains an inverted crown despite the steep return');
 assert.ok(frameAtPoint(closedShortLoop, home).up.y > 0.9, 'the short loop returns upright to the station');
+// A steep return must not steal one side of the loop's inversion.
+const stolen = [home, ...shortLoop];
+stolen.push(...trackElement('corkscrew', stolen.at(-1), stolen.at(-2)), point(28, -68, 25));
+const stolenTrack = computeTrack(stolen);
+assert.ok(frameAtPoint(stolenTrack, shortLoop[4]).up.y < -0.9, 'loop crown inverts before a steep return');
+assert.ok(frameAtPoint(stolenTrack, stolen[16]).up.y < -0.9, 'corkscrew crown inverts before a steep return');
+assert.ok(frameAtPoint(stolenTrack, stolen[23]).up.y > 0.7, 'corkscrew exit is upright before a steep return');
+// Whatever the return does, the unbanked frame never rolls faster than its cap.
+let seed = 11, sweep = 0, worstRoll = 0;
+const between = (a, b) => a + (b - a) * ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
+for (let k = 0; k < 360; k++) {
+  const kinds = [['helix'], ['loop'], ['loop', 'helix'], ['helix', 'loop'], ['helix', 'helix'], ['loop', 'loop']][k % 6];
+  const nodes = [home];
+  if (k % 4 > 1) nodes.push(point(0, -12), point(0, -40, between(10, 50)), point(0, -65, 12));
+  for (const kind of kinds) nodes.push(...trackElement(kind, nodes.at(-1), nodes.at(-2)));
+  for (const n of nodes) n.bank = 0;
+  const endZ = nodes.at(-1).z, extra = 1 + k % 3;
+  for (let i = 1; i <= extra; i++)
+    nodes.push(point(between(8, 60), endZ * (1 - i / (extra + 1)) + between(-10, 10), between(3, 40)));
+  const {samples} = computeTrack(nodes);
+  for (let i = 1; i < samples.length; i++) {
+    const a = samples[i - 1], b = samples[i];
+    const carried = a.up.clone().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(a.tan, b.tan));
+    worstRoll = Math.max(worstRoll, THREE.MathUtils.radToDeg(carried.angleTo(b.up)) / Math.max(b.s - a.s, 0.05));
+  }
+  sweep++;
+}
+// The cap is 15; the closing sample's one-sided tangent adds a little.
+assert.ok(worstRoll < 20, 'frame rolled ' + worstRoll.toFixed(1) + ' deg in a metre');
+console.log('PASS steep returns: loop + corkscrew keep their inversions; ' + sweep +
+  ' circuits never roll the frame faster than ' + worstRoll.toFixed(1) + ' deg/m');
 console.log('PASS closed frames: helix exit upright, corkscrew banks stay local, vertical loop still inverts');
 
 // Legacy share bytes stay unchanged unless the coaster opts in.
