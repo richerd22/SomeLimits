@@ -11,8 +11,7 @@ The existing checks proved the sampled physics, library helper logic and collisi
 ## Approach
 
 - The test starts a tiny Node HTTP server in the repository root, serving the unchanged `play/index.html`.
-- The page still uses its production importmap pointing to pinned `three@0.160.0` on unpkg.
-- A Playwright route fulfills those exact external Three.js module requests from the version that GitHub Actions already installed under `node_modules/three`. This avoids flaky CDN network availability during tests without changing the public game code.
+- The page runs from its own files, Three.js included. The test fails if it asks any outside server except the Meta Pixel for something.
 - Headless Chromium runs with software WebGL (SwiftShader) flags in CI. This checks real browser module evaluation, scene setup, WebGL rendering and DOM interactions, not a canvas mock.
 - The test captures uncaught page errors and console errors and fails on unexpected errors.
 

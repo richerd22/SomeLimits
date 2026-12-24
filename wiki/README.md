@@ -36,7 +36,7 @@ There is also an in-app Field Manual. Press H in the app for the short version o
 
 ## The app in one paragraph
 
-The whole game is one self-contained HTML file at `play/index.html`. It uses Three.js from a CDN. No build step, no backend, no accounts. Your coasters live in your browser. See the player guide for what that actually means for your saves.
+The whole game is in the `play/` folder, mostly one HTML file. Three.js is included in the repo. No build step, no backend, no accounts. Your coasters live in your browser. See the player guide for what that actually means for your saves.
 
 ## Maintenance quick check
 

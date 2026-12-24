@@ -8,6 +8,7 @@
 | Root URL | Keep the redirect to `./play/` with query and hash intact. One maintained player entry point and old root share links still work. |
 | Feel line | Each selected point gets one plain sentence: slope, curve, speed, push, and a bank to try. It is an estimate from the game's own physics, never feeds back into the ride, and is not a safety check. |
 | Pieces | One-click pieces are runs of ordinary points, shaped for the speed at the open end. No new node type, mode or saved field. A Lift hill piece puts its chain on its own points; every other coaster, presets included, keeps the Round 17 chain placement. |
+| Three.js | r160 lives in the repo, unmodified. The game must not stop working because another server did. |
 | Meta Pixel | #53 shipped the approved ID `1106684958853714` (not the map site's ID). Only the player queues a PageView. See [live evidence and delivery limits](wiki/meta-pixel-verification.md#live-after-55). |
 
 ## Fingerprint history

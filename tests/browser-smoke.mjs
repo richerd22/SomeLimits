@@ -13,7 +13,6 @@ import {chromium} from 'playwright';
 // Otherwise root + path.sep becomes a double slash and rejects every
 // perfectly legitimate local /play/ request with a false 403.
 const root=path.resolve(fileURLToPath(new URL('../',import.meta.url)));
-const threeRoot=path.join(root,'node_modules','three');
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8',
   '.svg':'image/svg+xml','.png':'image/png','.css':'text/css; charset=utf-8'};
 const server=createServer(async(req,res)=>{
@@ -40,26 +39,9 @@ async function prepare(page, entryURL=baseURL){
   const requests=[],failedRequests=[];
   page.on('requestfailed',req=>failedRequests.push(req.url()+' : '+req.failure()?.errorText));
   page.on('response',resp=>{if(resp.status()>=400)failedRequests.push(resp.status()+' '+resp.url());});
-  // Importmap URLs still name the exact shipped CDN dependency, but the
-  // browser test supplies the already-installed Three.js files locally.
-  // Test reliability is not dependent on a third-party CDN being up.
-  await page.route('https://unpkg.com/three@0.160.0/**',async route=>{
-    requests.push(route.request().url());
-    const u=new URL(route.request().url());
-    const rel=decodeURIComponent(u.pathname.replace(/^\/three@0\.160\.0\//,''));
-    const filename=path.resolve(threeRoot,rel);
-    if(!filename.startsWith(threeRoot+path.sep)){
-      await route.fulfill({status:403,body:'forbidden'});return;
-    }
-    try {
-      const body=await readFile(filename);
-      await route.fulfill({status:200,body,contentType:'text/javascript',
-        headers:{'access-control-allow-origin':'*'}});
-    } catch(err) {
-      await route.fulfill({status:404,body:'missing test module: '+rel,
-        headers:{'access-control-allow-origin':'*'}});
-    }
-  });
+  // The game must run from its own files. Nothing but the Meta Pixel may leave.
+  page.on('request',req=>{const u=new URL(req.url());
+    if(/^https?:$/.test(u.protocol)&&u.origin!==new URL(baseURL).origin&&req.url()!==metaSDK)requests.push(req.url());});
   const errors=[];
   page.on('pageerror',err=>errors.push(err.message));
   await page.route(metaSDK,route=>route.abort('blockedbyclient'));
@@ -79,9 +61,10 @@ async function prepare(page, entryURL=baseURL){
       text:document.body?.innerText?.slice(0,350)
     })).catch(e=>({evalError:e.message}));
     throw new Error('WebGL game boot did not complete: '+
-      JSON.stringify({state,errors,failedRequests,servedThreeModules:requests.slice(0,16),count:requests.length}));
+      JSON.stringify({state,errors,failedRequests,outsideRequests:requests}));
   }
   assert.deepEqual(errors,[],'uncaught errors during boot: '+JSON.stringify({failedRequests,requests}));
+  assert.deepEqual(requests,[],'the game asked another server for something');
   return errors;
 }
 try {

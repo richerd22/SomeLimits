@@ -4,7 +4,7 @@ Hosting, updates, ownership, and policy. The boring page, written plainly.
 
 ## Hosting
 
-The playable file is `play/index.html`. It is a static file with one CDN dependency (Three.js). Any static host works. There is no server code, no database, and no environment to configure.
+The playable file is `play/index.html`. It is a static file; everything it needs, Three.js included, is in `play/`. The only outside request is the Meta Pixel, and the game runs without it. Any static host works. There is no server code, no database, and no environment to configure.
 
 Two free options:
 
