@@ -184,7 +184,7 @@ Drag nodes into a line. There is no strict-node system to learn in v1, and that 
 No parks, no other rides, no scripting - and the ground is code-drawn hills you can't shape. v1 is one closed-circuit coaster, built well, then ridden. Other stuff is planned at most, and most of it is not planned at all.
 
 **It needs the internet?**
-Once, for the Three.js library from the CDN. After that the page is just a file doing maths. Your saves do not need the internet at all - they never leave the browser.
+To load the page, yes. Once it is open it is just doing maths. Your saves do not need the internet at all - they never leave the browser.
 
 **My coaster is ugly and slow. Whose fault?**
 Probably the second hill. It is usually the second hill. Raise the first, lower the second, bank the turn between them, ride it again.

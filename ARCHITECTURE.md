@@ -1,6 +1,6 @@
 # SomeLimits architecture
 
-SomeLimits is a static browser app, not a backend or a bundled JavaScript project. Browser entry: [somelimits.cold.fyi/play/](https://somelimits.cold.fyi/play/). To run it locally, start `python3 -m http.server 8000` at the repo root and open [localhost:8000/play/](http://localhost:8000/play/). Use HTTP: the game imports a local ES module and Three.js r160 from unpkg.
+SomeLimits is a static browser app, not a backend or a bundled JavaScript project. Browser entry: [somelimits.cold.fyi/play/](https://somelimits.cold.fyi/play/). To run it locally, start `python3 -m http.server 8000` at the repo root and open [localhost:8000/play/](http://localhost:8000/play/). Use HTTP: the game imports local ES modules, including the copy of Three.js r160 in `play/vendor/three`.
 
 ## File map
 

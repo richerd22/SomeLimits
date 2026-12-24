@@ -31,3 +31,7 @@ A Lift hill piece keeps its chain on its own points. Everything else keeps the R
 - Forces are game feel, not engineering.
 
 `tests/pieces-regression.mjs` lays 120 random coasters, brings each home and rides it with the shipped physics. The round-trip browser test clicks through the eight-click build and the new tools. All of it ran in headless Chromium, not on a real phone.
+
+## Follow-up: nothing left to disappear
+
+The game loaded Three.js from unpkg.com, so an outage there would have taken SomeLimits down with it. The same r160 release, unmodified and with its MIT license, now lives in `play/vendor/three`. The browser smoke test fails if the game asks any outside server except the Meta Pixel for something, and the game runs with that blocked too. Coasters saved before the change load with every value exact.

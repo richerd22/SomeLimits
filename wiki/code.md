@@ -7,16 +7,16 @@ This page documents the shipped v1. Anything else is marked planned.
 ## Shape of the file
 
 - A single self-contained HTML file: markup, CSS, and one vanilla JavaScript module.
-- Three.js is the only dependency, loaded from the unpkg CDN via an importmap:
+- Three.js is the only dependency, loaded from `play/vendor/three` via an importmap:
 
 ```html
 <script type="importmap">
-{"imports": {"three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-             "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"}}
+{"imports": {"three": "./vendor/three/three.module.min.js",
+             "three/addons/": "./vendor/three/"}}
 </script>
 ```
 
-Pinned version: `three@0.160.0`. If the CDN is unreachable, the module does not run - so a small non-module watchdog script sits in front of it: if boot has not finished within 9 seconds, it shows a plain warning saying the library has not arrived and what to check, instead of leaving a dead title screen. That is the one external dependency and the docs do not pretend otherwise.
+Pinned version: `three@0.160.0`, unmodified files from the npm package with their MIT license. If a module does not arrive, the game does not run - so a small non-module watchdog script sits in front of it: if boot has not finished within 9 seconds, it shows a plain warning saying the library has not arrived and what to check, instead of leaving a dead title screen.
 
 - Layout stacks panels on small screens via responsive CSS. No framework.
 

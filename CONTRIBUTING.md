@@ -4,7 +4,7 @@ SomeLimits is a static browser app on purpose. Contributions keep it build-free.
 
 ## Ground rules
 
-- **No build step.** The game is `play/index.html` and its linked drafting module, with Three.js from a CDN. If a change needs a build pipeline, it is probably out of scope.
+- **No build step.** The game is `play/index.html` and its linked drafting module, with Three.js in `play/vendor/three`. If a change needs a build pipeline, it is probably out of scope.
 - **No AI-generated imagery, ever.** Hand-drawn SVG, code-rendered geometry, or clean type only. See the policy in [wiki/admin.md](wiki/admin.md).
 - **Banking lives on the point.** Do not regress banking into separate roll-node objects.
 - **Defaults stay rideable.** A first build must not be able to stall, confuse, or dead-end because of a design choice.

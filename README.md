@@ -2,15 +2,19 @@
 
 **A browser roller coaster builder with some limits.**
 
-Place points, drag them around, set height and banking, close the loop, and ride the whole thing. No accounts, no build step, no install - one HTML file.
+Place points, drag them around, set height and banking, close the loop, and ride the whole thing. No accounts, no build step, no install.
 
 **[Play it in your browser](https://somelimits.cold.fyi/play/)** - or serve the repo locally as shown below.
 
 ![SomeLimits logo](logo/somelimits-logo.svg)
 
+![A coaster with a lift, drop, loop and hill in the 3D view](screenshots/eight-clicks.png)
+
+*Eight clicks: station, Lift hill, Left, Drop, Vertical loop, Left, Airtime hill, Bring it home.*
+
 ![A coaster built from a blank plot with clicks and two cap drags - lift, crest, drop, home](screenshots/built-by-clicks.png)
 
-*Built from a blank plot the way the game teaches it: nine ground clicks and two drags of the orange height cap. Nothing else.*
+*Or place every point yourself: nine ground clicks and two drags of the orange height cap. Nothing else.*
 
 ![The classic preset in the editor at dusk, the chain strip showing on its lift](screenshots/editor-classic.png)
 
@@ -26,7 +30,7 @@ The name is a dry joke: there always were some limits. We are owning them.
 
 ## Classic blueprint / elevation editor (Round 25)
 
-The editor opens on the **TOP** plan. Place and drag points, use **SIDE** to shape climbs and drops, and switch to **3D** to inspect the ride. In 3D, middle-drag, right-drag or Shift-drag empty space to pan; WASD and the arrow keys also pan. **Vertical loop**, **Helix**, and **Corkscrew** add an element to the end of an open track; from an empty plot, **Vertical loop** loads a rideable example. Set **lift speed (m/s)** in the coaster panel to change the chain speed; leaving it blank keeps 7 m/s.
+The editor opens on the **TOP** plan. Place and drag points, use **SIDE** to shape climbs and drops, and switch to **3D** to inspect the ride. In 3D, middle-drag, right-drag or Shift-drag empty space to pan; WASD and the arrow keys also pan. **Lift hill**, **Drop**, **Airtime hill**, **Left**, **Right**, **Vertical loop**, **Helix** and **Corkscrew** add a piece to the end of an open track, sized and banked for the speed there. **Bring it home** lays the way back to the station and **Keep building** opens a finished circuit again. From an empty plot, **Vertical loop** loads a rideable example. Set **lift speed (m/s)** in the coaster panel to change the chain speed; leaving it blank keeps 7 m/s.
 
 Open **Workshop** for FRONT, linked panes and precision drafting. With Workshop open, 1/2/3/4 switch views and G focuses a node; Frame Track fits the layout. In TOP, new points retain the open endpoint height. The **+ LEVEL / LEFT / RIGHT / DROP** buttons make each choice explicit. See [the drafting design](wiki/blueprint-elevation-editor.md).
 
@@ -84,7 +88,7 @@ python3 -m http.server 8000
 # then open http://localhost:8000/play/
 ```
 
-Use HTTP, not a `file://` URL: the browser loads a local JavaScript module in addition to Three.js (`three@0.160.0` via unpkg). No Node tools are needed to play. Saves stay in browser storage unless you export or share a layout.
+Use HTTP, not a `file://` URL: the browser loads local JavaScript modules. Three.js r160 is included in `play/vendor/three`, so a copy of this repo runs without internet. No Node tools are needed to play. Saves stay in browser storage unless you export or share a layout.
 
 Taking over the repo? Start with the [developer handoff](wiki/dev.md#start-here) for release status, setup, testing and open work.
 
@@ -107,7 +111,7 @@ Full guide: [wiki/player-guide.md](wiki/player-guide.md).
 
 ```
 index.html       site root - sends you to the game
-play/            the app HTML and its linked drafting module
+play/            the app HTML, its linked drafting module and Three.js
 prototype/       the v0 prototype the app grew from - reference, frozen
 wiki/            player guide, code notes, dev guide, hosting notes
 research/        NL1 vs NL2 research summary

@@ -8,21 +8,15 @@
 <meta name="theme-color" content="#0b0e13">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f4f1e8'/%3E%3Cellipse cx='16' cy='16' rx='7' ry='11' fill='none' stroke='%232b5aa6' stroke-width='3'/%3E%3Crect x='12' y='1' width='4' height='3' fill='%23e8720c'/%3E%3Crect x='17' y='1' width='4' height='3' fill='%23e8720c'/%3E%3C/svg%3E">
 <script type="importmap">
-{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/"}}
 </script>
-<!-- cold-load head start (round 10): the game is one file, but the
-     Three.js library is not - it comes from unpkg. warm the
-     connection and fetch both module files in parallel with the
-     page parse instead of after it. measured live: boot at ~3.1 s
-     through a sandbox proxy; this keeps real-world boots well
-     inside the 9 s watchdog window on slow links too.
-     ORDER MATTERS: the importmap above must stay ahead of these
-     preloads - a modulepreload starts module loading, and an
-     import map registered after that is rejected by the browser
-     (the game then never boots; this exact bug bit in testing). -->
-<link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="modulepreload" href="https://unpkg.com/three@0.160.0/build/three.module.js">
-<link rel="modulepreload" href="https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js">
+<!-- Three.js r160 ships in this repo (play/vendor/three), so the game needs
+     no other server to run. Fetch the modules in parallel with the page parse.
+     ORDER MATTERS: the importmap must stay ahead of these preloads - a
+     modulepreload starts module loading, and an import map registered after
+     that is rejected by the browser (the game then never boots). -->
+<link rel="modulepreload" href="./vendor/three/three.module.min.js">
+<link rel="modulepreload" href="./vendor/three/controls/OrbitControls.js">
 <style>
   html,body{margin:0;height:100%;background:#0b0e13;color:#dfe6ee;font-family:ui-monospace,Menlo,Consolas,monospace;overflow:hidden}
   #app{position:fixed;inset:0}
@@ -507,19 +501,19 @@
   </div>
 </div>
 
-<div id="cdnWarn" style="display:none;position:fixed;inset:auto 12px 12px 12px;z-index:99;background:#141c26;border:1px solid #ff7a7a;color:#dfe6ee;border-radius:4px;padding:10px 14px;font-size:12.5px;line-height:1.55">
-  <b style="color:#ff7a7a">the coaster is not loading.</b> SomeLimits pulls the Three.js library from the unpkg CDN, and it has not arrived. Check your connection, turn off anything that blocks CDN scripts, and reload. Nothing is broken on your end beyond that - the game itself is one file and it is already here.
+<div id="loadWarn" style="display:none;position:fixed;inset:auto 12px 12px 12px;z-index:99;background:#141c26;border:1px solid #ff7a7a;color:#dfe6ee;border-radius:4px;padding:10px 14px;font-size:12.5px;line-height:1.55">
+  <b style="color:#ff7a7a">the coaster is not loading.</b> The 3D library has not arrived or could not start. Check your connection, turn off anything that blocks scripts, and reload. Your saved coasters are safe.
 </div>
 <script>
-/* CDN watchdog: the module below is the whole game, and if the
-   Three.js CDN import fails it fails silently - empty screen,
+/* Load watchdog: the module below is the whole game, and if the
+   Three.js import fails it fails silently - empty screen,
    every button dead, no explanation. This plain script is not a
    module and needs nothing from the network, so it can say so.
    The module sets window.__slBooted when boot() finishes; if that
    has not happened 9 s after parse, show the warning. If boot
    lands late, the warning hides itself again. */
 (function () {
-  var warn = document.getElementById('cdnWarn');
+  var warn = document.getElementById('loadWarn');
   var shownAt = 0;
   var iv = setInterval(function () {
     if (window.__slBooted) {
@@ -5248,7 +5242,7 @@ $('btnAdvanced').addEventListener('click', () => {
   setEditorView('top');
   commit();
   frameTrack();
-  window.__slBooted = true; /* the CDN watchdog above reads this */
+  window.__slBooted = true; /* the load watchdog above reads this */
 })();
 /* a gesture is a press in progress (plus a short tail for the
    rebuilds that land just after release). the lift toast keys

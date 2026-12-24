@@ -32,7 +32,7 @@ python3 -m http.server 8000
 # then open http://localhost:8000/play/
 ```
 
-Opening `play/index.html` over `file://` is not supported: it imports `play/linked-drafter.js`. The player also loads Three.js (`three@0.160.0` via unpkg). Offline after the CDN is cached is the browser's business, not a feature we promise. See [Architecture](../ARCHITECTURE.md) and [Testing](../TESTING.md) for the current handoff.
+Opening `play/index.html` over `file://` is not supported: it imports `play/linked-drafter.js`. Three.js r160 is in `play/vendor/three`, unmodified from npm, so a local server needs no internet. See [Architecture](../ARCHITECTURE.md) and [Testing](../TESTING.md) for the current handoff.
 
 ## No build step, and why
 

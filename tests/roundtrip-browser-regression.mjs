@@ -74,9 +74,6 @@ const browser = await chromium.launch({headless: true, args: ['--no-sandbox', '-
 async function open(context, hash = '') {
   const page = await context.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.route('https://unpkg.com/three@0.160.0/**', async route => route.fulfill({
-    contentType: 'text/javascript', headers: {'access-control-allow-origin': '*'},
-    body: await readFile(path.join(root, 'node_modules/three', new URL(route.request().url()).pathname.replace('/three@0.160.0/', '')))}));
   await page.route('https://connect.facebook.net/**', route => route.abort('blockedbyclient'));
   await page.goto(url + hash, {waitUntil: 'commit'});
   await page.waitForFunction(() => window.__slBooted === true, null, {timeout: 20000});
