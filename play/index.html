@@ -3202,7 +3202,8 @@ function fitBank(list) {
       if (f.upY < 0.2 || Math.abs(f.slope) > 65 || Math.abs(n.bank) > 90) continue; // part of a loop or a roll
       const bank = Math.round(THREE.MathUtils.clamp(f.bestBank, -75, 75));
       if (Math.abs(bank - n.bank) < 2) continue;
-      n.bank = bank; n.bankAtPoint = true; changed = true;
+      n.bank = bank; changed = true;
+      if (!n.lift) n.bankAtPoint = true; // on a lift point the flag would also move its chain
     }
   }
   if (changed) { buildTrack(); commit(); }

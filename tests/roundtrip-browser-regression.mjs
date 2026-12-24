@@ -30,6 +30,14 @@ const probe = `window.__test = {
   view: () => editorView,
   select(i) { selected = i; buildTrack(); },
   flatten() { for (const n of nodes) if (Math.abs(n.bank) < 90) n.bank = 0; buildTrack(); commit(); },
+  chainAfterBanking() {
+    const keep = nodes, chain = () => track.samples.map(s => +!!s.lift).join('');
+    const same = Object.keys(PRESETS).filter(k => ['classic', 'oval', 'wild', 'loop'].includes(k)).filter(k => {
+      nodes = structuredClone(PRESETS[k]); for (const n of nodes) if (n.lift) n.bank = 30; buildTrack();
+      const before = chain(); $('btnBankAll').click(); return chain() === before && nodes.some(n => n.bankAtPoint);
+    });
+    nodes = keep; selected = 0; buildTrack(); commit(); return same;
+  },
   spike() { nodes[14].h += 14; buildTrack(); commit(); },
   rail(index) { // on screen, halfway along the rail to the next point
     const near = track.samples.filter(s => s.nodeSeg === index), v = near[near.length >> 1].pos.clone().project(camera);
@@ -147,6 +155,8 @@ try {
   await q.evaluate(() => { window.__test.flatten(); });
   await press('bank all turns');
   assert.ok((await saved(q)).nodes.filter(n => Math.abs(n.bank) > 10).length >= 4, 'bank all turns leans the turns');
+  // On hand-built coasters the same button must not move the lift chain.
+  assert.deepEqual(await q.evaluate(() => window.__test.chainAfterBanking()), ['classic', 'oval', 'wild', 'loop'], 'banking leaves every chain where it was');
   await q.evaluate(() => window.__test.spike());
   assert.match(await q.locator('#buildInstruction').textContent(), /point \d+/);
   await press('show me');
