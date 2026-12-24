@@ -27,6 +27,10 @@ const probe = `window.__test = {
   owner: () => heightDrag >= 0 ? 'cap' : gripBank >= 0 ? 'grip' : dragging >= 0 ? 'node' : 'none',
   bank: index => nodes[index].bank,
   count: () => nodes.length,
+  view: () => editorView,
+  select(i) { selected = i; buildTrack(); },
+  flatten() { for (const n of nodes) if (Math.abs(n.bank) < 90) n.bank = 0; buildTrack(); commit(); },
+  spike() { nodes[14].h += 14; buildTrack(); commit(); },
   rail(index) { // on screen, halfway along the rail to the next point
     const near = track.samples.filter(s => s.nodeSeg === index), v = near[near.length >> 1].pos.clone().project(camera);
     return {x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight};
@@ -36,7 +40,7 @@ const probe = `window.__test = {
   element(kind) {
     const n = nodes[selected]; addTrackElement(kind); camera.updateMatrixWorld();
     const e = nodes[selected], v = new THREE.Vector3(e.x, e.h, e.z).project(camera);
-    return {added: e !== n, y: (-v.y * 0.5 + 0.5) * innerHeight, bar: document.getElementById('btnHelix').parentElement.getBoundingClientRect().bottom};
+    return {added: e !== n, y: (-v.y * 0.5 + 0.5) * innerHeight, bar: document.getElementById('hint').getBoundingClientRect().bottom};
   }
 };
 window.__slBooted = true;`;
@@ -109,6 +113,48 @@ try {
   await context.close(); await guest.close();
   console.log('PASS round trip: draft import, close, share link, ride and back to edit keep all 7 points exact with one station');
 
+  // Station to rideable coaster with the pieces, then the tools around them.
+  const desk = await browser.newContext({viewport: {width: 1280, height: 800}});
+  const pieces = await open(desk), q = pieces.page, press = name => q.getByRole('button', {name, exact: true}).click();
+  const pressed = () => q.evaluate(() => document.querySelector('[data-editor-view="side"]').getAttribute('aria-pressed'));
+  await q.mouse.click(740, 660);
+  for (const name of ['Lift hill', 'Left', 'Drop', 'Vertical loop', 'Left', 'Airtime hill']) {
+    const before = (await saved(q)).nodes.length;
+    await press(name);
+    assert.ok((await saved(q)).nodes.length > before, name + ' adds track');
+  }
+  assert.match(await q.locator('#buildInstruction').textContent(), /about \d+ km\/h/);
+  const first = await q.evaluate(() => { document.querySelector('[data-editor-view="side"]').click(); return window.__test.view(); });
+  assert.equal(first, 'front', 'SIDE faces a hill that runs up the plan');
+  assert.equal(await pressed(), 'true');
+  await press('SIDE');
+  assert.equal(await q.evaluate(() => window.__test.view()), 'side', 'pressing SIDE again looks from the other side');
+  const opened = await saved(q);
+  await press('Bring it home');
+  let whole = await saved(q);
+  assert.equal(whole.building, false);
+  assert.deepEqual(whole.nodes.slice(0, opened.nodes.length), opened.nodes, 'coming home moves nothing already built');
+  assert.equal(await q.locator('#buildInstruction').textContent(), 'Press RIDE IT to test your coaster.', 'no warning on a clean circuit');
+  await press('Keep building');
+  assert.deepEqual([(await saved(q)).building, (await saved(q)).nodes.length], [true, whole.nodes.length], 'from the station nothing is cut');
+  await q.locator('#btnUndo').click();
+  await q.evaluate(() => window.__test.select(12));
+  await press('Keep building');
+  assert.deepEqual((await saved(q)).nodes, whole.nodes.slice(0, 13), 'cut after the selected point');
+  await q.locator('#btnUndo').click();
+  assert.deepEqual((await saved(q)).nodes, whole.nodes, 'undo restores the cut');
+  // Hand-made flat turns: one press banks them, and a crushing point is named.
+  await q.evaluate(() => { window.__test.flatten(); });
+  await press('bank all turns');
+  assert.ok((await saved(q)).nodes.filter(n => Math.abs(n.bank) > 10).length >= 4, 'bank all turns leans the turns');
+  await q.evaluate(() => window.__test.spike());
+  assert.match(await q.locator('#buildInstruction').textContent(), /point \d+/);
+  await press('show me');
+  assert.equal(await q.locator('#btnShowMe').isVisible(), true);
+  assert.deepEqual(pieces.errors, []);
+  await desk.close();
+  console.log('PASS pieces UI: eight clicks to a clean circuit, SIDE faces the hill, reopen, cut, undo, bank all, show me');
+
   const phone = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: 1});
   // A one-click element must leave its open end tappable, not under the toolbar.
   const build = await open(phone);
@@ -126,7 +172,7 @@ try {
   const mobile = await open(phone), p = mobile.page, cdp = await phone.newCDPSession(p);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y, id: 1, radiusX: 4, radiusY: 4, force: 1}]});
   // Two quick taps insert a point on bare rail, never a hidden twin under a handle.
-  const twice = async at => { for (let i = 0; i < 2; i++) { await touch('touchStart', at.x, at.y); await touch('touchEnd'); } await p.waitForTimeout(300); return p.evaluate(() => window.__test.count()); };
+  const twice = async at => { await Promise.all([0, 1].flatMap(() => [touch('touchStart', at.x, at.y), touch('touchEnd')])); await p.waitForTimeout(600); return p.evaluate(() => window.__test.count()); };
   const spot = await p.evaluate(() => window.__test.aim(3, 0, 85, 40, 60)), count = await p.evaluate(() => window.__test.count());
   for (const kind of ['node', 'cap', 'grip']) assert.equal(await twice(spot[kind]), count, 'double tap on the ' + kind + ' must not add a point');
   assert.equal(await twice(await p.evaluate(() => window.__test.rail(4))), count + 1, 'double tap on bare rail still inserts');

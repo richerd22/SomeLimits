@@ -146,8 +146,35 @@ const bankedHelix = helix.map((n, i) => ({...n, bank:-24 * Math.sin(Math.PI * (i
 const bankedTrack = computeTrack([...approach, ...bankedHelix, ...after]);
 assert.ok(Math.abs(frameAtPoint(bankedTrack, bankedHelix[5]).bankDeg + 24) < 1, 'helix banking stays on its authored point');
 assert.equal(frameAtPoint(bankedTrack, after[1]).bankDeg, 0, 'closing a banked helix leaves the exit straight unbanked');
-const elementSource = html.slice(html.indexOf('function trackElement('), html.indexOf('function addTrackElement('));
-const trackElement = new Function('PRESETS', elementSource + '\nreturn trackElement;')(PRESETS);
+// The fixed-size elements of Round 43. The editor now sizes pieces to the speed, but
+// saved coasters contain these shapes, so the frame must keep handling them.
+function trackElement(kind, end, prev) {
+  let dx = prev ? end.x - prev.x : 0, dz = prev ? end.z - prev.z : -1;
+  if (Math.hypot(dx, dz) < 0.1) { dx = 0; dz = -1; }
+  const run = Math.hypot(dx, dz);
+  const point = (forward, lateral, h, bank) => ({
+    x: end.x + (forward * dx - lateral * dz) / run,
+    z: end.z + (forward * dz + lateral * dx) / run,
+    h: Math.max(3, end.h + h), bank
+  });
+  if (kind === 'loop') {
+    const entry = PRESETS.loop[5];
+    return PRESETS.loop.slice(6, 16).map(n =>
+      point(entry.z - n.z, n.x - entry.x, n.h - entry.h, n.bank));
+  }
+  const rise = end.h >= 15 ? -12 : 12;
+  const points = [];
+  for (let i = 1; i <= 12; i++) {
+    const turn = i * Math.PI / 6;
+    const bank = ((i * 30 + 180) % 360) - 180;
+    const node = kind === 'helix'
+      ? point(14 * Math.sin(turn), 14 * (1 - Math.cos(turn)), rise * i / 12, -24 * Math.sin(Math.PI * i / 12))
+      : point(36 * i / 12, 4 * Math.sin(turn), 4 * (1 - Math.cos(turn)), bank);
+    points.push({...node, bankAtPoint:true});
+  }
+  points.push(kind === 'helix' ? point(8, 0, rise, 0) : point(44, 0, 0, 0));
+  return points;
+}
 const home = {...point(0, 0), station:true};
 const shortLoop = trackElement('loop', home);
 const closedShortLoop = computeTrack([home, ...shortLoop]);

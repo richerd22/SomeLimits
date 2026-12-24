@@ -25,6 +25,7 @@ That runs every `tests/*-regression.mjs` file, then `tests/browser-smoke.mjs`, s
 | `blueprint-editor`, `drafting-snap`, `elevation-draw`, `precision-node-editor`, `section-dimensions`, `linked-drafter` | Drafting projections, placement, coordinates, tangent and continuation behavior. |
 | `direct-point-drag`, `touch-grip-size`, `touch-grip-camera`, `touch-halo-camera` | Exact edits, camera-independent mobile picking and size policies. |
 | `roundtrip-browser` | Real Chromium: draft import, share link, ride and back-to-edit keep every value exact; handles stay predictable from freely orbited phone views. |
+| `pieces` | 120 random piece-built coasters: each gets home inside the plot, stays under 4.6 g and 2.6 g sideways, and every loop and corkscrew inverts. |
 | `node-feel` | The per-point feel line: speed against the real ride, suggested bank, wording. |
 | `curve-parameter-cache`, `curve-preview-refinement`, `node-handle-material`, `terrain-distance`, `support-clearance`, `ride-insight` | Geometry equivalence, resource changes, and ride observation. |
 

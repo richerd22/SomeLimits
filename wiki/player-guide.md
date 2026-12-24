@@ -90,7 +90,12 @@ On small screens the panels stack. It still works, it is just taller.
 
 ### Inversions
 
-- The quick way: while the track is still open, press **Vertical loop**, **Helix** or **Corkscrew**. The whole element lands on the end of your track as ordinary points you can drag, raise and bank. Undo removes it.
+- The quick way: while the track is still open, press a piece: **Lift hill**, **Drop**, **Airtime hill**, **Left**, **Right**, **Vertical loop**, **Helix** or **Corkscrew**. It lands on the end of your track, sized and banked for the speed there, as ordinary points you can drag, raise and bank. Undo removes it.
+- A first coaster in eight clicks: station, Lift hill, Left, Drop, Vertical loop, Left, Airtime hill, Bring it home.
+- **Bring it home** lays a smooth banked return to the station. **Close circuit** joins the end straight to it and adds nothing.
+- **Keep building** opens a finished circuit again. With a point selected it cuts the track after that point; Undo brings it back.
+- **Bank it for me** leans one point so the push goes into the seat. **Bank all turns** does every turn and leaves loops, rolls and the station alone.
+- The top bar shows the speed at the open end while you build. Once closed, it names the worst spot, if there is one, and **show me** takes you to it.
 - By hand, a loop or a roll is just shape plus banking plus speed.
 - A vertical loop is a shape: run straight, then stack points over the same ground in a circle - up one side, across the top, down the other, out the bottom. Points may share a ground spot when their heights differ; the stacking is the technique. Pull the Looper preset apart to see one that works.
 - The loop spends the drop: keep the loop's top well below your highest point. The train pays for every metre of loop out of the fall before it, and a loop nearly as tall as your lift ends with the train crawling over the top at walking pace. Smaller loop or taller hill - those are the only fixes, same as the real ones.
@@ -161,7 +166,7 @@ Share links and JSON are the two real sharing formats. A screenshot is a picture
 No, and that is the point. Original code, original assets, a similar relaxed building feel. Not affiliated with NoLimits.
 
 **Does it have loops from a menu?**
-Three buttons: Vertical loop, Helix and Corkscrew. Each adds ordinary points to the end of an open track, so you can pull them apart. You can also build them by hand. A vertical loop is points stacked in a circle over the same ground; a corkscrew is banking set 0, 120, -120, 0 across four points. See Inversions, above - and the Looper preset is a working loop you can pull apart.
+Yes: Vertical loop, Helix and Corkscrew, next to the hills and turns. Each adds ordinary points to the end of an open track, so you can pull them apart. You can also build them by hand. A vertical loop is points stacked in a circle over the same ground; a corkscrew is banking set 0, 120, -120, 0 across four points. See Inversions, above - and the Looper preset is a working loop you can pull apart.
 
 **Where are my saves?**
 In your browser, nowhere else. localStorage, on that device. No sync, no cloud, no account. Export JSON for anything you would be sad to lose.

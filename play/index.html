@@ -59,6 +59,7 @@
     font-size:12px;color:#dfe6ee;z-index:6}
   #buildStep{display:block;color:#C6FF00;font-size:10px;letter-spacing:.09em;margin-bottom:3px}
   #hint button{margin:0;min-height:30px}
+  #hint .pieces{flex-wrap:wrap}
   #hint [hidden],body:not(.advanced) [data-advanced]{display:none!important}
   #trackLegend{margin-top:7px}
   #toast{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:#141c26;border:1px solid #C6FF00;color:#dfe6ee;border-radius:4px;padding:8px 14px;font-size:12px;z-index:60;display:none}
@@ -86,6 +87,9 @@
     #hud{bottom:auto;top:52px;left:8px}
     .card{padding:16px}
     #hint{left:8px;right:8px;top:52px;box-sizing:border-box}
+    #hint .pieces{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}
+    #hint .pieces button{flex:0 0 auto}
+    #hint #btnRide:disabled{display:none}
     #toast{max-width:calc(100vw - 32px);box-sizing:border-box;
            white-space:normal;overflow-wrap:break-word}
   }
@@ -275,6 +279,10 @@
   <div class="sub" id="segInfo" style="margin-top:4px"></div>
   <div class="sub" id="nodeFeel" style="margin-top:4px" title="An estimate from the game's own physics. Not a real-world safety check."></div>
   <div class="row" style="margin-top:4px">
+    <button id="btnBankFit" title="Bank this point so the push goes into the seat, not sideways">bank it for me</button>
+    <button id="btnBankAll" title="The same for every turn. Loops, rolls and the station are left alone">bank all turns</button>
+  </div>
+  <div class="row" style="margin-top:4px">
     <button id="btnAdd" title="At the end: extend. Between nodes: refine by inserting directly ON the existing spline.">+ node</button>
     <button id="btnDel" class="warn">delete node</button>
   </div>
@@ -336,7 +344,7 @@
   <div class="docktitle" data-advanced>EDITOR VIEW</div>
   <div class="dockrow viewrow" role="group" aria-label="Choose drawing view">
     <button type="button" data-editor-view="top" aria-pressed="false" title="Blueprint plan: drag nodes in X/Z">TOP</button>
-    <button type="button" data-editor-view="side" aria-pressed="false" title="Side elevation: drag nodes along X and height">SIDE</button>
+    <button type="button" data-editor-view="side" aria-pressed="false" title="Side on: drag points along and up. Press again to look from the other side">SIDE</button>
     <button type="button" data-editor-view="front" aria-pressed="false" title="Front elevation: drag nodes along Z and height" data-advanced>FRONT</button>
     <button type="button" data-editor-view="3d" aria-pressed="true" title="Drag to orbit; middle-, right- or Shift-drag empty space to pan; WASD or arrows also pan">3D</button>
   </div>
@@ -394,12 +402,22 @@
 </section>
 <div id="hint" class="panel" aria-label="Build guide">
   <div role="status"><b id="buildStep" data-advanced></b><span id="buildInstruction"></span></div>
-  <div class="row">
-    <button id="btnStarterLoop" type="button" hidden>Starter loop</button>
+  <div class="row pieces" id="pieceRow" role="group" aria-label="Add a piece to the end of the track">
+    <button id="btnLift" type="button" hidden title="34 m chain lift, straight ahead">Lift hill</button>
+    <button id="btnDrop" type="button" hidden title="Down to the ground from here">Drop</button>
+    <button id="btnHill" type="button" hidden title="Up and over, sized to float">Airtime hill</button>
+    <button id="btnLeft" type="button" hidden title="Quarter turn left, banked for the speed">Left</button>
+    <button id="btnRight" type="button" hidden title="Quarter turn right, banked for the speed">Right</button>
     <button id="btnVerticalLoop" type="button" hidden>Vertical loop</button>
     <button id="btnHelix" type="button" hidden>Helix</button>
     <button id="btnCorkscrew" type="button" hidden>Corkscrew</button>
-    <button id="btnCloseCircuit" class="primary" type="button" hidden>Close circuit</button>
+  </div>
+  <div class="row">
+    <button id="btnStarterLoop" type="button" hidden>Starter loop</button>
+    <button id="btnHome" class="primary" type="button" hidden title="Lay a smooth banked return to the station and close the circuit">Bring it home</button>
+    <button id="btnShowMe" type="button" hidden>show me</button>
+    <button id="btnReopen" type="button" hidden title="Open the circuit again. With a point selected, the track after it is cut so you can build on from there. Undo brings it back.">Keep building</button>
+    <button id="btnCloseCircuit" type="button" hidden title="Join the end straight to the station, no extra points">Close circuit</button>
     <button id="btnRide" class="primary" type="button">RIDE IT</button>
   </div>
 </div>
@@ -446,18 +464,22 @@
     <p class="sub">the full wiki lives in the repo under <code>/wiki</code>. this is the page you actually need.</p>
     <h3>your first coaster in five minutes</h3>
     <ul>
-      <li>Click the plot to place your station and at least three more points, then press <b>Close circuit</b>. <b>Starter loop</b> is an optional shortcut; Undo takes you back to blank.</li>
+      <li>the quick way: click the plot to place your station, then press <b>Lift hill</b>, <b>Left</b>, <b>Drop</b>, <b>Vertical loop</b>, <b>Left</b>, <b>Airtime hill</b>, <b>Bring it home</b>, <b>RIDE IT</b>. every piece is sized and banked for the speed the train is doing there, and made of ordinary points you can drag afterwards.</li>
+      <li>by hand: click the plot to place your station and at least three more points. <b>Bring it home</b> lays a smooth return to the station; <b>Close circuit</b> just joins the end to it. mix pieces and points however you like.</li>
       <li>Drag points to shape the route and use their orange caps to raise or lower them. Open <b>Workshop</b> for TOP, SIDE and FRONT drafting and precision tools.</li>
       <li>climbs of 8 m or more get a chain automatically (the bright strip on the track). Workshop lets you force a chain after a point. Brakes are automatic before the station. A flat circuit still runs, but slowly: it relies on the simulator's minimum-speed assist.</li>
       <li>on a closed circuit, <b>double-click</b> the rail to insert a point, or click empty TOP/3D ground to insert a point into the closest section. Banking past +/-90 degrees rolls the train over - rolls are banking, loops are shapes (next section).</li>
       <li><b>drag the blue grip</b> around the selected node to bank it - the grip rides a ring around the point on the end of a bar, sitting wherever the current bank has rolled it; pull it around and the track rolls with your hand, degrees floating by the point. <b>shift-drag</b> (or right-drag) a node sideways does the same thing the old way, and the slider drives the same number; all three stay in sync.</li>
+      <li><b>SIDE</b> looks at the hill you are on from the side that shows it. press it again for the other side.</li>
+      <li><b>bank it for me</b> leans the selected point so the push goes into your seat. <b>bank all turns</b> does the whole track and leaves loops and rolls alone.</li>
+      <li>changed your mind after closing? <b>Keep building</b> opens the circuit again. pick a point first and it cuts the track after it, so you can take a different way from there. Undo brings it back.</li>
       <li><b>read the feel line</b> under the selected point: slope, curve, speed and what your body gets, like airtime or a sideways shove, sometimes with a bank to try. it is a guess from the game's own physics, not a safety check.</li>
       <li>the point stays where you drag it. the neighbours and their banking do not shift when you let go. the track between points is smoothed by the spline, not by moving your points behind your back.</li>
       <li>press <b>RIDE IT</b> (or R). the train leaves the station, gravity does the rest, brakes bring it home.</li>
     </ul>
     <h3>loops and rolls (you will try these first)</h3>
     <ul>
-      <li><b>the quick way:</b> while the track is still open, press <b>Vertical loop</b>, <b>Helix</b> or <b>Corkscrew</b> and the whole element lands on the end of your track. it is made of ordinary points, so drag, raise and bank them like any others. Undo takes it off again. the rest of this section is how to build them by hand.</li>
+      <li><b>the quick way:</b> while the track is still open, press <b>Vertical loop</b>, <b>Helix</b> or <b>Corkscrew</b>. they need speed: the bar at the top says how fast the train is going at the end of your track. Undo takes a piece off again. the rest of this section is how to build them by hand.</li>
       <li><b>a vertical loop is a shape, not a setting:</b> run straight, then stack points over the same ground in a circle - up one side, across the top, down the other, out the bottom. points may share a ground spot when their heights differ; the stacking is the technique, not a mistake. the <b>looper</b> preset is one, ready to ride and pull apart.</li>
       <li><b>the loop spends the drop:</b> keep the loop's top well below your highest point. the train pays for every metre of loop out of the fall before it - a loop nearly as tall as your lift ends with the train crawling over the top at walking pace. smaller loop or taller hill: those are the only fixes, same as the real ones.</li>
       <li><b>a corkscrew is banking:</b> set four points in a row to 0, 120, -120, 0 degrees. the blend wraps the short way round, so after 120 the roll keeps turning the same direction through -120 instead of unwinding - one full roll.</li>
@@ -801,10 +823,14 @@ function computeTrack(nodes) {
      node fraction - the fraction lies on uneven layouts. */
   // Element banks follow their authored points, including after editing.
   const localBanks = nodes.some(n => n.bankAtPoint === true) ? new Float64Array(SAMPLES + 1) : null;
+  // Likewise the chain of a Lift hill piece runs on its own points. Every other
+  // coaster keeps the Round 17 chain placement untouched.
+  const localLifts = nodes.some(n => n.lift && n.bankAtPoint === true) ? new Int32Array(SAMPLES + 1) : null;
   for (let i = 0; i <= SAMPLES; i++) {
     const t = curve.getUtoTmapping(i / SAMPLES);
     if (localBanks) localBanks[i] = bankAt(nodes, t * N);
     const seg = Math.min(Math.floor(t * N), N - 1);
+    if (localLifts) localLifts[i] = seg;
     const lo = Math.min(nodes[seg].h, nodes[(seg + 1) % N].h) - 1.5;
     const hi = Math.max(nodes[seg].h, nodes[(seg + 1) % N].h) + 1.5;
     pos[i].y = THREE.MathUtils.clamp(pos[i].y, lo, hi);
@@ -851,12 +877,13 @@ function computeTrack(nodes) {
     const bankDeg = localBanks ? localBanks[i] : bankAt(nodes, f);
     const up = transported[i].clone().applyAxisAngle(tan, -THREE.MathUtils.degToRad(bankDeg)).normalize();
     const side = new THREE.Vector3().crossVectors(up, tan).normalize();
-    const climb = nodes[i1].h - nodes[i0].h;
-    const lift = !!nodes[i0].lift || climb >= 8;
+    const l0 = localLifts ? localLifts[i] : i0;
+    const climb = nodes[(l0 + 1) % N].h - nodes[l0].h;
+    const lift = !!nodes[l0].lift || climb >= 8;
     samples.push({pos: p.clone(), tan, up, side, s: dist, lift, bankDeg, nodeSeg: i0});
   }
   const totalLen = dist;
-  recoverMissedAutoLifts(nodes, pts, samples, totalLen, curve);
+  if (!localLifts) recoverMissedAutoLifts(nodes, pts, samples, totalLen, curve);
   /* the station's real address on the loop. this was the
      (stIdx / N) fraction until round 6 - on an uneven layout
      with the station reassigned off node 0, the platform, the
@@ -1179,6 +1206,196 @@ function describeFeel(f, bank) {
   return text;
 }
 /* === FEEL END === */
+/* === PIECES START === */
+/* One-click pieces. Each is a run of ordinary points laid from the open
+   end, shaped for the speed the train is doing there: a fast train gets
+   a bigger loop and a wider turn. Nothing here touches the ride. */
+const PIECE_NAMES = {lift: 'lift hill', drop: 'drop', hill: 'airtime hill', left: 'left turn', right: 'right turn',
+  loop: 'loop', helix: 'helix', corkscrew: 'corkscrew'};
+/* v is the speed at the end of the track in m/s. Returns local points:
+   f forward, l to the right, h up from the end. */
+function pieceShape(kind, v, height, tight = 1) {
+  const out = [], G = GRAV, U = v * v / G; // U: metres; twice the height this speed can climb
+  const add = (f, l, h, bank = 0, more) => out.push({f, l, h, bank, ...more});
+  if (kind === 'lift') {
+    const rise = Math.min(34, 78 - height);
+    if (rise < 10) return null;
+    add(8, 0, 0, 0, {lift: true});
+    add(17, 0, 3.5, 0, {lift: true});
+    add(17 + (rise - 7) / 0.7, 0, rise - 3.5, 0, {lift: true});
+    add(26 + (rise - 7) / 0.7, 0, rise);
+    add(36 + (rise - 7) / 0.7, 0, rise);
+    return out;
+  }
+  /* Drops and hills are circular arcs joined by a straight: solve the
+     steepest slope that fits the height, then place points on them. */
+  let f = 0, h = 0, slope = 0;
+  const arc = (radius, to) => { // pitch to a new slope
+    const steps = Math.max(1, Math.ceil(Math.abs(to - slope) / 0.55)), from = slope, up = Math.sign(to - from);
+    const f0 = f, h0 = h;
+    for (let i = 1; i <= steps; i++) {
+      slope = from + (to - from) * i / steps;
+      f = f0 + up * radius * (Math.sin(slope) - Math.sin(from));
+      h = h0 + up * radius * (Math.cos(from) - Math.cos(slope));
+      add(f, 0, h);
+    }
+  };
+  const straight = length => {
+    if (length < 1) return;
+    f += Math.cos(slope) * length; h += Math.sin(slope) * length;
+    if (length < 5) out.pop();
+    add(f, 0, h);
+  };
+  if (kind === 'drop') {
+    const fall = height - 4;
+    if (fall < 6) return null;
+    const crest = Math.max(9, U * 1.1), pull = Math.max(12, (U + 2 * fall) / 2.6);
+    const steep = Math.min(1.05, Math.acos(Math.max(-1, 1 - fall / (crest + pull))));
+    arc(crest, -steep);
+    straight((fall - (crest + pull) * (1 - Math.cos(steep))) / Math.sin(steep));
+    arc(pull, 0);
+    f += 8; add(f, 0, h);
+    return out;
+  }
+  if (kind === 'hill') {
+    const rise = Math.min(U * 0.3, 30, 76 - height);
+    if (rise < 3) return null;
+    const pull = Math.max(12, U / 2.2), crest = Math.max(9, (U - 2 * rise) / 1.05);
+    const steep = Math.min(0.75, Math.acos(1 - rise / (crest + pull)));
+    const run = (rise - (crest + pull) * (1 - Math.cos(steep))) / Math.sin(steep);
+    arc(pull, steep); straight(run); arc(crest, 0); arc(crest, -steep); straight(run); arc(pull, 0);
+    f += 8; add(f, 0, h);
+    return out;
+  }
+  const lean = (speed2, radius) => -THREE.MathUtils.radToDeg(Math.atan(speed2 / (G * radius)));
+  if (kind === 'left' || kind === 'right') {
+    const R = THREE.MathUtils.clamp(U / 1.5 * tight, 14, 38), side = kind === 'right' ? 1 : -1, bank = side * lean(v * v, R);
+    for (let i = 0; i <= 4; i++) {
+      const a = i * Math.PI / 8;
+      add(8 + R * Math.sin(a), side * R * (1 - Math.cos(a)), 0, bank * (i % 4 ? 1 : 0.5));
+    }
+    add(8 + R, side * (R + 10), 0);
+    return out;
+  }
+  if (kind === 'helix') {
+    // Down if there is height to spend, else a shallow climb over its own start.
+    // Kept tight: air drag takes most of the speed in a wide one.
+    const rise = height >= 13 ? -Math.min(12, height - 4) : 6;
+    const R = THREE.MathUtils.clamp((U - rise) / 2.2, 13, 19);
+    for (let i = 0; i <= 12; i++) {
+      const a = i * Math.PI / 6, up = rise * i / 12;
+      add(8 + R * Math.sin(a), R * (1 - Math.cos(a)), up, lean(Math.max(v * v - 2 * G * up, 20), R) * (i % 12 ? 1 : 0.5));
+    }
+    add(18, 0, rise);
+    return out;
+  }
+  if (kind === 'corkscrew') {
+    const L = THREE.MathUtils.clamp(v / 14, 0.9, 2) * 58, r = THREE.MathUtils.clamp(U * 0.14, 1.5, 4);
+    add(6, 0, 0);
+    for (let i = 1; i <= 12; i++) {
+      const t = i / 12, turn = 2 * Math.PI * (t - 0.8 * Math.sin(2 * Math.PI * t) / (2 * Math.PI));
+      add(6 + L * t, r * Math.sin(turn), r * (1 - Math.cos(turn)), ((THREE.MathUtils.radToDeg(turn) + 180) % 360) - 180);
+    }
+    add(16 + L, 0, 0);
+    return out;
+  }
+  if (kind === 'loop') {
+    /* A teardrop that holds the same push into the seat all the way
+       round: tight at the slow top, open at the fast bottom. */
+    const seat = 3.4, size = U * (seat - 1) ** 2, steps = 720, apart = THREE.MathUtils.clamp(U * 0.1, 3.2, 5);
+    const speed = a => size / (seat - Math.cos(a)) ** 2;
+    if (height + (U - speed(Math.PI)) / 2 > 78) return null;
+    let x = 8, y = 0;
+    add(8, 0, 0);
+    for (let i = 1; i <= steps; i++) {
+      const a = (i - 0.5) / steps * 2 * Math.PI, ds = speed(a) / (seat - Math.cos(a)) * 2 * Math.PI / steps;
+      x += Math.cos(a) * ds; y += Math.sin(a) * ds;
+      if (i % 60 === 0) { const t = i / steps; add(x, apart * t * t * (3 - 2 * t), Math.max(0, y)); }
+    }
+    add(x + 10, apart, 0);
+    return out;
+  }
+  return null;
+}
+/* Bring it home: the shortest banked way from the open end back into the
+   station, straight-lined with the platform. Every candidate is turn,
+   straight, turn; the winner keeps clear of the track already there. */
+function turnStraightTurn(a, b, R) {
+  const TAU = Math.PI * 2, mod = x => ((x % TAU) + TAU) % TAU, found = [];
+  // Heading: x += sin, z -= cos. side +1 turns right, -1 left.
+  const centre = (p, s) => ({x: p.x + s * R * Math.cos(p.a), z: p.z + s * R * Math.sin(p.a)});
+  for (const s1 of [1, -1]) for (const s2 of [1, -1]) {
+    const c1 = centre(a, s1), c2 = centre(b, s2);
+    const dx = c2.x - c1.x, dz = c2.z - c1.z, d = Math.hypot(dx, dz);
+    if (s1 !== s2 && d < 2 * R) continue;
+    let heading = Math.atan2(dx, -dz), run = d;
+    if (s1 !== s2) { run = Math.sqrt(d * d - 4 * R * R); heading += s1 * Math.atan2(2 * R, run); }
+    found.push({R, turns: [[s1, mod(s1 * (heading - a.a))], [s2, mod(s2 * (b.a - heading))]], run});
+  }
+  return found;
+}
+function walkRoute(start, route, step) {
+  const out = []; let {x, z, a} = start, s = 0;
+  const legs = [[route.turns[0][0], route.turns[0][1] * route.R], [0, route.run], [route.turns[1][0], route.turns[1][1] * route.R]];
+  legs.forEach(([side, length], leg) => {
+    if (length < 0.5) return;
+    const n = Math.max(1, Math.ceil(length / (side ? Math.min(step, route.R * 0.55) : step * 1.8)));
+    for (let i = 1; i <= n; i++) {
+      const ds = length / n, da = side * ds / route.R;
+      x += Math.sin(a + da / 2) * ds; z -= Math.cos(a + da / 2) * ds; a += da; s += ds;
+      out.push({x, z, a, s, side, edge: i === n, leg});
+    }
+  });
+  return out;
+}
+function routeHome(list, samples, v) {
+  const n = list.length, end = list[n - 1], prev = list[n - 2], st = list[0], next = list[1];
+  if (n < 3) return null;
+  const G = GRAV, a0 = Math.atan2(end.x - prev.x, -(end.z - prev.z)), a1 = Math.atan2(next.x - st.x, -(next.z - st.z));
+  const start = {x: end.x + 6 * Math.sin(a0), z: end.z - 6 * Math.cos(a0), a: a0};
+  const total = samples.at(-1).s, others = samples.filter((q, i) => i % 3 === 0);
+  const energy = v * v + 2 * G * (end.h - st.h), wide = THREE.MathUtils.clamp(energy / (G * 1.5), 14, 45);
+  let best = null;
+  for (const lead of [38, 52, 70, 26, 16, 9]) {
+    const goal = {x: st.x - lead * Math.sin(a1), z: st.z + lead * Math.cos(a1), a: a1};
+    for (const R of [wide, wide * 1.35, wide * 0.75, Math.max(14, wide * 0.55), 14])
+      for (const route of turnStraightTurn(start, goal, R)) {
+        const path = walkRoute(start, route, 3), length = path.length ? path.at(-1).s : 1;
+        if (path.some(p => Math.abs(p.x) > 146 || Math.abs(p.z) > 146)) continue;
+        for (const [reach, hop] of [[0.9, 0], [0.5, 0], [0.9, 9]]) {
+          if (hop && energy < 2.6 * G * hop) continue;
+          const heightAt = s => {
+            const t = Math.min(1, s / (reach * length)), u = s / length;
+            return end.h + (st.h - end.h) * t * t * (3 - 2 * t) + hop * Math.sin(Math.PI * Math.min(1, u)) ** 2;
+          };
+          let hits = 0;
+          for (const p of path) {
+            const h = heightAt(p.s), toStation = length - p.s + lead;
+            if (others.some(q => Math.abs(q.pos.x - p.x) < 5 && Math.abs(q.pos.z - p.z) < 5 && Math.abs(q.pos.y - h) < 5 &&
+                !(total - q.s < 16 && p.s < 14) && !(q.s < 20 && toStation < 30))) hits++;
+          }
+          const steep = 1.5 * Math.abs(st.h - end.h) / (reach * length);
+          const cost = length + hits * 400 + Math.max(0, steep - 0.6) * 900 + Math.max(0, energy / (G * R) - 1.9) * 150 + hop * 3 + Math.abs(lead - 38) * 0.6;
+          if (!best || cost < best.cost) best = {cost, hits, route, goal, lead, heightAt};
+        }
+      }
+  }
+  if (!best) return null;
+  const points = [];
+  const add = (x, z, h, bank) => {
+    const last = points.at(-1) || end;
+    if (Math.hypot(x - last.x, z - last.z) < 4) return;
+    points.push({x, z, h: THREE.MathUtils.clamp(h, 1, 80), bank, bankAtPoint: true});
+  };
+  if (best.route.turns[0][1] > 0.2) add(start.x, start.z, end.h, 0);
+  for (const p of walkRoute(start, best.route, 14)) {
+    const h = best.heightAt(p.s), lean = Math.min(65, THREE.MathUtils.radToDeg(Math.atan(Math.max(20, v * v + 2 * G * (end.h - h)) / (G * best.route.R))));
+    add(p.x, p.z, h, -p.side * lean * (p.edge ? 0.5 : 1));
+  }
+  for (let left = best.lead - 13; left > 8; left -= 13) add(st.x - left * Math.sin(a1), st.z + left * Math.cos(a1), st.h, 0);
+  return {points, hits: best.hits};
+}
+/* === PIECES END === */
 
 /* ================================================================
    APP - rendering, editor, ride, library, exports
@@ -1270,7 +1487,7 @@ const cloudGroup = new THREE.Group();
 }
 scene.add(cloudGroup);
 
-const perspectiveCamera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 1000);
+const perspectiveCamera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 2400);
 perspectiveCamera.position.set(60, 55, 85);
 const orthoCamera = new THREE.OrthographicCamera(-80, 80, 80, -80, 0.1, 1000);
 let camera = perspectiveCamera;
@@ -2474,7 +2691,7 @@ function setEditorView(view) {
   hideDraftPreview();
   buildTrack(); // view handles only; saved coordinates and physics unchanged
   for (const b of document.querySelectorAll('[data-editor-view]'))
-    b.setAttribute('aria-pressed', String(b.dataset.editorView === view));
+    b.setAttribute('aria-pressed', String(b.dataset.editorView === view || (!advancedEditor && view === 'front' && b.dataset.editorView === 'side')));
   const guide = {
     top: 'TOP: draw turns at the endpoint height. Empty drag pans, wheel/pinch zooms.',
     side: 'SIDE: tap empty drawing to ADD track at exact X/height; drag dots to refine.',
@@ -2558,6 +2775,10 @@ function computeOpenTrack(nodes) {
     q.setFromUnitVectors(tans[i - 1], tans[i]);
     transported.push(transported[i - 1].clone().applyQuaternion(q).normalize());
   }
+  // Same upright rule as a finished circuit, so track after a loop or a helix
+  // looks and reads the way it will ride. The far end just follows its neighbour.
+  stabilizeClosedFrame(pos, tans, transported, worldUp, true);
+  transported[SAMPLES] = transported[SAMPLES - 1].clone().applyQuaternion(q.setFromUnitVectors(tans[SAMPLES - 1], tans[SAMPLES])).normalize();
   const stIdx = Math.max(0, nodes.findIndex(n => n.station));
   const samples = [];
   let dist = 0;
@@ -2667,7 +2888,16 @@ function updateDraftingVisibility() {
   gridGroup.visible = (mode === 'edit') && (building || editorView === 'top');
   elevationGrid.visible = drafting && (editorView === 'side' || editorView === 'front');
 }
-let buildUIKey = '';
+let buildUIKey = '', rideNote = null;
+/* What the train is doing: at the open end while you build, or the worst
+   spot once the circuit is closed. */
+function syncRideNote() {
+  rideNote = !building && track && nodes.length >= 4 ? rideCheck() : null;
+  $('btnShowMe').hidden = !rideNote;
+  if (building && canClose()) $('buildInstruction').textContent = 'End of track: ' + nodes.at(-1).h.toFixed(0) + ' m up, about ' +
+    Math.round(endSpeed() * 3.6) + ' km/h. ' + (endSpeed() < 9 && nodes.at(-1).h < 12 && nodes.length > 6 ? 'Running slow: bring it home, or add a lift hill.' : 'Add a piece or a point, or bring it home.');
+  else if (!building) $('buildInstruction').textContent = rideNote ? 'Rideable, but ' + rideNote.text : 'Press RIDE IT to test your coaster.';
+}
 function syncBuildUI() {
   updateDraftingVisibility();
   const entry = building ? stationEntry() : null;
@@ -2676,11 +2906,14 @@ function syncBuildUI() {
   if (snapRing.visible) snapRing.position.set(entry.x, 0.12, entry.z);
   $('btnCloseCircuit').hidden = !closable;
   $('btnStarterLoop').hidden = !building || nodes.length > 0;
+  $('btnHome').hidden = !closable;
+  $('btnReopen').hidden = building;
   $('btnVerticalLoop').hidden = !building;
-  for (const id of ['btnHelix', 'btnCorkscrew']) {
+  for (const id of ['btnLift', 'btnDrop', 'btnHill', 'btnLeft', 'btnRight', 'btnHelix', 'btnCorkscrew']) {
     $(id).hidden = !building;
     $(id).disabled = !nodes.length;
   }
+  $('pieceRow').hidden = !building;
   $('btnRide').disabled = building;
   els.station.disabled = building;
   $('buildTools').style.display = mode === 'edit' && building ? 'block' : 'none';
@@ -2688,11 +2921,12 @@ function syncBuildUI() {
   for (const id of ['btnContinue', 'btnTurnLeft', 'btnTurnRight', 'btnMakeDrop'])
     $(id).disabled = !building || nodes.length === 0;
   const key = (building ? 'b' : '-') + nodes.length + ':' + editorView;
-  if (key === buildUIKey) return;
+  if (key === buildUIKey) { syncRideNote(); return; }
   buildUIKey = key;
   const [step, instruction] = buildGuide(building, nodes.length, closable, editorView, COARSE ? 'Tap' : 'Click');
   $('buildStep').textContent = step;
   $('buildInstruction').textContent = instruction;
+  syncRideNote();
 }
 
 /* one ground click while building, in NL1 order of business:
@@ -2825,7 +3059,7 @@ function buildClickAtGround(pt, view = editorView) {
        25-word cap lesson at ~2.4 s of screen time, which is a
        skim, not a read. the hint bar repeats the lesson and
        stays; these just stop rushing it. */
-    toast('station placed. now ' + TAP + ' the ground to lay track out from it - every ' + TAP + ' is the next point.', 4200);
+    toast('station placed. now ' + TAP + ' Lift hill to start with a hill, or ' + TAP + ' the ground to lay your own points.', 4200);
     return;
   }
   const entry = stationEntry();
@@ -2890,53 +3124,122 @@ function addStarterLoop(preset = PRESETS.oval) {
   commit();
   frameTrack();
 }
-function trackElement(kind, end, prev) {
-  let dx = prev ? end.x - prev.x : 0, dz = prev ? end.z - prev.z : -1;
-  if (Math.hypot(dx, dz) < 0.1) { dx = 0; dz = -1; }
-  const run = Math.hypot(dx, dz);
-  const point = (forward, lateral, h, bank) => ({
-    x: end.x + (forward * dx - lateral * dz) / run,
-    z: end.z + (forward * dz + lateral * dx) / run,
-    h: Math.max(3, end.h + h), bank
-  });
-  if (kind === 'loop') {
-    const entry = PRESETS.loop[5];
-    return PRESETS.loop.slice(6, 16).map(n =>
-      point(entry.z - n.z, n.x - entry.x, n.h - entry.h, n.bank));
-  }
-  const rise = end.h >= 15 ? -12 : 12;
-  const points = [];
-  for (let i = 1; i <= 12; i++) {
-    const turn = i * Math.PI / 6;
-    const bank = ((i * 30 + 180) % 360) - 180;
-    const node = kind === 'helix'
-      ? point(14 * Math.sin(turn), 14 * (1 - Math.cos(turn)), rise * i / 12, -24 * Math.sin(Math.PI * i / 12))
-      : point(36 * i / 12, 4 * Math.sin(turn), 4 * (1 - Math.cos(turn)), bank);
-    points.push({...node, bankAtPoint:true});
-  }
-  points.push(kind === 'helix' ? point(8, 0, rise, 0) : point(44, 0, 0, 0));
-  return points;
-}
 function addTrackElement(kind) {
   if (mode !== 'edit' || !building) return;
   if (!nodes.length) {
     if (kind === 'loop') addStarterLoop(PRESETS.loop);
     return;
   }
-  const points = trackElement(kind, nodes.at(-1), nodes.at(-2));
-  if (points.some(n => Math.abs(n.x) > 150 || Math.abs(n.z) > 150 || n.h > 80)) {
-    toast('the ' + kind + ' needs more room - move or lower the last point.');
+  const end = nodes.at(-1), prev = nodes.at(-2), name = PIECE_NAMES[kind], speed = endSpeed();
+  const kmh = Math.round(speed * 3.6);
+  const sized = Math.max(speed, {loop: 15, corkscrew: 11, helix: 11}[kind] || 0);
+  const shape = pieceShape(kind, sized, end.h);
+  if (!shape) {
+    toast(kind === 'drop' ? 'nothing to drop from - you are ' + end.h.toFixed(0) + ' m up. add a lift hill first.' :
+      kind === 'hill' ? 'only ' + kmh + ' km/h here - too slow for a hill. add a lift hill or a drop first.' :
+      'the ' + name + ' would go over the 80 m ceiling from here. come down first.', 4200);
     return;
   }
+  let dx = prev ? end.x - prev.x : 0, dz = prev ? end.z - prev.z : -1;
+  const run = Math.hypot(dx, dz);
+  if (run < 0.1) { dx = 0; dz = -1; } else { dx /= run; dz /= run; }
+  const lay = list => list.map(p => ({x: end.x + p.f * dx - p.l * dz, z: end.z + p.f * dz + p.l * dx,
+    h: Math.max(1, end.h + p.h), bank: p.bank, bankAtPoint: true, ...(p.lift ? {lift: true} : {})}));
+  /* It has to fit, and leave room at its far end to turn for home. */
+  const fits = list => {
+    const [a, b] = list.slice(-2), d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    return list.every(n => Math.abs(n.x) <= 146 && Math.abs(n.z) <= 146 && n.h <= 80) &&
+      Math.max(Math.abs(b.x + (b.x - a.x) / d * 24), Math.abs(b.z + (b.z - a.z) / d * 24)) <= 146;
+  };
+  let points = lay(shape);
+  if (kind === 'left' || kind === 'right') // near the edge, a tighter turn beats none
+    for (const tight of [0.7, 0.5]) if (!fits(points)) points = lay(pieceShape(kind, sized, end.h, tight));
+  if (!fits(points)) {
+    toast(kind === 'left' || kind === 'right' ? 'no room to turn that way - the plot ends there. try the other side.' :
+      'no room for the ' + name + ' this way - the plot ends there. add a turn first.', 4200);
+    return;
+  }
+  if (speed < {loop: 15, corkscrew: 11, helix: end.h < 13 ? 18 : 0}[kind])
+    toast('heads up: only ' + kmh + ' km/h here, so she will crawl through the ' + name + '. a lift hill and a drop first fixes that.', 5200);
+  if (kind === 'lift') end.lift = true;
   nodes.push(...points);
   selected = nodes.length - 1;
-  buildTrack(); commit(); frameTrack();
+  buildTrack(); commit(); showOpenEnd();
+}
+/* the estimated speed at the open end, m/s */
+function endSpeed() { return building && track ? speedProfile(track, false, liftSpeed).at(-1) : 0; }
+function bringItHome() {
+  if (mode !== 'edit' || !canClose()) return;
+  const way = routeHome(nodes, track.samples, endSpeed());
+  if (!way) { toast('no way home fits on the plot from here. turn back toward the station first.', 4200); return; }
+  nodes.push(...way.points);
+  closeLoop(); draftingCameraStates = Object.create(null); frameTrack();
+  if (way.hits) toast('home, but the return passes too close to other track. drag it clear, or undo and turn first.', 5200);
+}
+/* A finished circuit opens again: whole from the station, or cut after
+   the selected point so the rest can be rebuilt. */
+function reopenCircuit() {
+  if (mode !== 'edit' || building) return;
+  const st = Math.max(0, nodes.findIndex(n => n.station)), keep = (selected - st + nodes.length) % nodes.length;
+  nodes = [...nodes.slice(st), ...nodes.slice(0, st)];
+  const cut = keep > 0 ? nodes.length - 1 - keep : 0;
+  if (cut) nodes.length = keep + 1;
+  building = true; selected = nodes.length - 1;
+  buildTrack(); commit(); showOpenEnd();
+  toast(cut ? 'open again. cut ' + cut + ' points after the one you picked - undo brings them back.' : 'open again. build on from the end.', 4200);
+}
+/* Bank a point so the push goes into the seat. Two passes: rolling the
+   track moves the frame it is measured in a little. */
+function fitBank(list) {
+  let changed = false;
+  for (let pass = 0; pass < 2; pass++) {
+    const T = building ? computeOpenTrack(nodes) : computeTrack(nodes), speed = speedProfile(T, !building, liftSpeed);
+    const den = building ? nodes.length - 1 : nodes.length;
+    for (const i of list) {
+      const n = nodes[i];
+      if (!n || n.station) continue;
+      const f = nodeForces(T, arcOfPoint(T.samples, new THREE.Vector3(n.x, n.h, n.z), i / den, !building, T.totalLen), speed, !building);
+      if (f.upY < 0.2 || Math.abs(f.slope) > 65 || Math.abs(n.bank) > 90) continue; // part of a loop or a roll
+      const bank = Math.round(THREE.MathUtils.clamp(f.bestBank, -75, 75));
+      if (Math.abs(bank - n.bank) < 2) continue;
+      n.bank = bank; n.bankAtPoint = true; changed = true;
+    }
+  }
+  if (changed) { buildTrack(); commit(); }
+  return changed;
+}
+/* The one thing most worth fixing on a finished circuit, in plain words. */
+function rideCheck() {
+  const speed = speedProfile(track, true, liftSpeed), sm = track.samples, total = track.totalLen;
+  const nearest = s => {
+    let best = 0, gap = Infinity;
+    nodes.forEach((n, i) => { const p = sampleAt(track, s).pos, d = Math.hypot(p.x - n.x, p.y - n.h, p.z - n.z); if (d < gap) { gap = d; best = i; } });
+    return best;
+  };
+  let worst = null;
+  const note = (score, s, text) => { if (!worst || score > worst.score) worst = {score, s, text}; };
+  for (let i = 0; i < SAMPLES; i += 4) {
+    const from = ((sm[i].s - track.stationS) % total + total) % total;
+    if (from < 25 || total - from < 34 || sm[i].lift) continue;
+    if (speed[i] < 1.3) { note(100 - from / total, sm[i].s, 'she runs out of speed near point #. lower it, raise the hill before it, or put another lift hill in.'); continue; }
+    const f = nodeForces(track, sm[i].s, speed, true);
+    if (f.vertical > 6) note(f.vertical, sm[i].s, 'point # crushes you at ' + f.vertical.toFixed(1) + ' g. spread the points out for a wider curve.');
+    else if (f.vertical < -2) note(3 - f.vertical, sm[i].s, 'point # throws you out at ' + f.vertical.toFixed(1) + ' g. round the hill off.');
+    else if (Math.abs(f.lateral) > 2) note(2 + Math.abs(f.lateral), sm[i].s, 'point # shoves you sideways at ' + Math.abs(f.lateral).toFixed(1) + ' g. try "bank it for me", or a wider turn.');
+  }
+  if (!worst) return null;
+  const node = nearest(worst.s);
+  return {node, text: worst.text.replace('#', node + 1)};
+}
+function showOpenEnd() {
+  draftingCameraStates = Object.create(null); // the other views refit too
+  frameTrack();
   if (editorView !== '3d') {
     // Keep the open end, and room to tap the next point, clear of the toolbar
     // (it wraps to several rows on a phone).
     const end = nodes[selected], middle = innerHeight / 2;
     const y = (1 - new THREE.Vector3(end.x, end.h, end.z).project(camera).y) * middle;
-    const clear = $('btnHelix').parentElement.getBoundingClientRect().bottom + 70;
+    const clear = $('hint').getBoundingClientRect().bottom + 70;
     zoomEditor(y < middle && clear < middle ? Math.min(0.7, (middle - clear) / (middle - y)) : 0.7);
   }
 }
@@ -3140,6 +3443,16 @@ $('btnCloseCircuit').addEventListener('click', () => {
 $('btnStarterLoop').addEventListener('click', () => addStarterLoop());
 $('btnVerticalLoop').addEventListener('click', () => addTrackElement('loop'));
 $('btnHelix').addEventListener('click', () => addTrackElement('helix'));
+for (const [id, kind] of [['btnLift', 'lift'], ['btnDrop', 'drop'], ['btnHill', 'hill'], ['btnLeft', 'left'], ['btnRight', 'right']])
+  $(id).addEventListener('click', () => addTrackElement(kind));
+$('btnHome').addEventListener('click', bringItHome);
+$('btnReopen').addEventListener('click', reopenCircuit);
+$('btnShowMe').addEventListener('click', () => {
+  if (!rideNote) return;
+  selected = rideNote.node; buildTrack(); focusSelectedNode();
+});
+$('btnBankFit').addEventListener('click', () => { if (!fitBank([selected])) toast('nothing to fix here - this bank already suits the speed.'); });
+$('btnBankAll').addEventListener('click', () => { toast(fitBank(nodes.map((n, i) => i)) ? 'every turn banked for its speed. undo takes it back.' : 'every turn is already banked for its speed.'); });
 $('btnCorkscrew').addEventListener('click', () => addTrackElement('corkscrew'));
 $('btnView').addEventListener('click', () => { if (mode === 'ride') cycleView(); });
 $('btnEdit').addEventListener('click', () => setMode('edit'));
@@ -3349,6 +3662,8 @@ function syncPanel() {
   els.h.disabled = els.b.disabled = els.lift.disabled = !n;
   els.station.disabled = !n || building;
   $('btnDel').disabled = !n;
+  $('btnBankFit').disabled = !n || !!n.station || !track;
+  $('btnBankAll').disabled = !track;
   if (els.x) { els.x.disabled = !n; els.z.disabled = !n; }
   if (els.prev) { els.prev.disabled = !n; els.next.disabled = !n; }
   if (els.coords) els.coords.textContent = n ?
@@ -3606,7 +3921,18 @@ $('btnUndo').addEventListener('click', undo);
 $('btnRedo').addEventListener('click', redo);
 $('btnFrame').addEventListener('click', frameTrack);
 document.querySelectorAll('[data-editor-view]').forEach(b =>
-  b.addEventListener('click', () => setEditorView(b.dataset.editorView)));
+  b.addEventListener('click', () => setEditorView(b.dataset.editorView === 'side' && !advancedEditor ? sideOn() : b.dataset.editorView)));
+/* Outside Workshop there is one SIDE button, and it looks at the hill you
+   are on from the side that shows it. Press it again for the other side. */
+function sideOn() {
+  if (editorView === 'side') return 'front';
+  if (editorView === 'front') return 'side';
+  let x = 0, z = 0;
+  for (let i = Math.max(1, selected - 3); i <= Math.min(nodes.length - 1, selected + 3); i++) {
+    x += Math.abs(nodes[i].x - nodes[i - 1].x); z += Math.abs(nodes[i].z - nodes[i - 1].z);
+  }
+  return z > x ? 'front' : 'side';
+}
 $('btnFocusPoint').addEventListener('click', focusSelectedNode);
 $('btnZoomIn').addEventListener('click', () => zoomEditor(1.25));
 $('btnZoomOut').addEventListener('click', () => zoomEditor(0.8));
