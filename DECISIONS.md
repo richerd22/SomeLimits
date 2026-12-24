@@ -6,6 +6,7 @@
 | --- | --- |
 | Lift speed | Keep `LIFT_SPEED = 7.0` m/s. Classic is 44.44 s, 86 km/h, 286 m; 5.2 m/s was 47.8 s at the same speed and length. #55 added optional per-coaster `liftSpeed`; an absent value and all presets use the baseline. |
 | Root URL | Keep the redirect to `./play/` with query and hash intact. One maintained player entry point and old root share links still work. |
+| Feel line | Each selected point gets one plain sentence: slope, curve, speed, push, and a bank to try. It is an estimate from the game's own physics, never feeds back into the ride, and is not a safety check. |
 | Meta Pixel | #53 shipped the approved ID `1106684958853714` (not the map site's ID). Only the player queues a PageView. See [live evidence and delivery limits](wiki/meta-pixel-verification.md#live-after-55). |
 
 ## Fingerprint history
@@ -34,3 +35,5 @@ These earlier PRs are closed. The table records what superseded them and which i
 - The [unintercepted Chromium check](wiki/meta-pixel-verification.md#live-after-55) confirmed an HTTP 200 PageView beacon in headed mode; headless sent none within 10 seconds. Meta Events Manager ingestion is unverified.
 - The original `games-checkin-2026-11-27/audit-somelimits.md` was unavailable. The owner approved the Round 17 note and commit above as the substitute; don't invent findings from the missing file.
 - The measured blank-to-Ride path was automated. A returning NL1 builder's first-hand cold verdict hasn't been recorded.
+- Hand-set bank on a closed layout is still placed by lap fraction, so on uneven spacing the roll can land away from its point. It is part of the Round 17 baseline; Helix and Corkscrew points opt out with `bankAtPoint`. Changing it for every point needs an owner decision.
+- Physical iPhone checks are listed in [issue #17](https://github.com/richerd22/SomeLimits/issues/17).
