@@ -107,3 +107,15 @@ console.log('PASS: '+probes+' exact post probes, '+beamTests+' beam clearances a
 console.log('Post comparisons: '+originalTests+' brute-force -> '+indexedTests+' indexed ('
   +reduction.toFixed(1)+'% fewer candidate checks)');
 console.log('Beam distances: same minima and pass/fail, one square root per complete query');
+
+// Riders: the shipped hitsRider() must catch a post through a head on rolled
+// track and leave an ordinary centre post under level track alone.
+const riderStart = script.indexOf('  const hitsRider = ('), riderEnd = script.indexOf('  const bents = [], frameCands', riderStart);
+assert.ok(riderStart >= 0 && riderEnd > riderStart, 'rider clearance marker missing');
+const riderTest = samples => new Function('supportIndex', script.slice(riderStart, riderEnd) + '\nreturn hitsRider;')(supportSpatialIndex(samples));
+const level = [{pos: new THREE.Vector3(0, 20, 0), up: new THREE.Vector3(0, 1, 0)}];
+assert.equal(riderTest(level)(0, 0, 19.45, 0.46), false, 'a normal post stays');
+const inverted = [{pos: new THREE.Vector3(0, 20, 0), up: new THREE.Vector3(0, -1, 0)}];
+assert.equal(riderTest(inverted)(0, 0, 19.45, 0.46), true, 'a post through an upside-down rider is refused');
+assert.equal(riderTest(inverted)(2.3, 0, 20.45, 0.35), false, 'a side-frame leg clears the same rider');
+console.log('PASS riders: posts through a rolled train are refused, ordinary posts and side frames stay');

@@ -24,6 +24,8 @@ That runs every `tests/*-regression.mjs` file, then `tests/browser-smoke.mjs`, s
 | `editor-runtime`, `library-render`, `draft-rescue`, `empty-panel-station`, `station-framing` | Lifecycle, storage failures, empty UI, station rules and framing. |
 | `blueprint-editor`, `drafting-snap`, `elevation-draw`, `precision-node-editor`, `section-dimensions`, `linked-drafter` | Drafting projections, placement, coordinates, tangent and continuation behavior. |
 | `direct-point-drag`, `touch-grip-size`, `touch-grip-camera`, `touch-halo-camera` | Exact edits, camera-independent mobile picking and size policies. |
+| `roundtrip-browser` | Real Chromium: draft import, share link, ride and back-to-edit keep every value exact; handles stay predictable from freely orbited phone views. |
+| `node-feel` | The per-point feel line: speed against the real ride, suggested bank, wording. |
 | `curve-parameter-cache`, `curve-preview-refinement`, `node-handle-material`, `terrain-distance`, `support-clearance`, `ride-insight` | Geometry equivalence, resource changes, and ride observation. |
 
 Set `SOMELIMITS_SCREENSHOTS` to an existing output directory to capture the cold editor and close-ready states. Software Chromium is not evidence of a ride on a real GPU or of the quality of the audio mix.

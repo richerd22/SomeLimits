@@ -70,10 +70,11 @@ function el(){
 function runPanel(panelNodes) {
  const els={name:el(),idx:el(),h:el(),b:el(),hVal:el(),bVal:el(),
             lift:el(),station:el(),seg:el()};
- const del=el();
+ const del=el(), feel=el();
  const select=0, building=true, trackName='new coaster';
  const $=id=>{
    if(id==='btnDel')return del;
+   if(id==='nodeFeel')return feel;
    throw Error('unexpected element '+id);
  };
  const syncPanel=new Function('nodes','selected','els','trackName','building',
@@ -81,12 +82,13 @@ function runPanel(panelNodes) {
    'syncPrimaryTangentAvailability','syncLiftSpeedInput',panelSrc+'\nreturn syncPanel;')(
    panelNodes,select,els,trackName,building,$,null,{},null,null,()=>{},()=>{});
  syncPanel();
- return {els,del};
+ return {els,del,feel};
 }
 const empty=runPanel([]);
 assert.equal(empty.els.name.value,'new coaster','empty draft name must refresh');
 assert.equal(empty.els.idx.textContent,'-');
 assert.equal(empty.els.seg.textContent,'empty plot - click the ground to place your station.');
+assert.equal(empty.feel.textContent,'','stale feel text must clear with no point');
 assert.equal(empty.els.hVal.textContent,'-');
 assert.equal(empty.els.bVal.textContent,'-');
 assert.equal(empty.els.h.getAttribute('aria-valuetext'),null);

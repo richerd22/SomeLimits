@@ -47,3 +47,7 @@ The existing physics tests still gate the current provisional **44.4s / 86 km/h*
 ## Remaining work
 
 The overall editor is not guaranteed 60 FPS on older phones. Side-frame distance checks still scan many far samples; terrain rebuilding still re-evaluates proximity to node segments. Any further spatial pruning must establish no missed collisions and keep exact clearance diagnostics, not silently change safety decisions. Profile real iOS Safari and desktop browser sessions before making FPS claims.
+
+## Update, Round 44: riders count too
+
+The checks above keep posts off the **rails**. They did not keep posts out of the **riders**, so on rolled or stacked track a post could pass through the train. `hitsRider()` now also tests 0.5 m and 1.3 m off the rail for centre posts and side-frame legs. A centre post blocked only by riders slides up to 6 m along the track before that stretch falls back to a side frame. The rail checks are unchanged. This is a visual rule for the game, not an engineering clearance envelope.

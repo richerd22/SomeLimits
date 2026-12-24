@@ -70,3 +70,4 @@ v1, shipped. Anything beyond the shipped list in these pages is marked planned.
 - [Visible gold rail-tangent guide on the primary drawing paper](primary-tangent-guide-round40.md) (Round 40)
 - [Exact −T / +T rail-direction nudges on the primary drawing paper](primary-tangent-nudge-round41.md) (Round 41)
 - [A ride frame that does not flip, plus one-click Helix and Corkscrew](ride-frame-round43.md) (Round 43)
+- [Development gates: handles, supports, feel line, scene and draw calls](development-gates-round44.md) (Round 44)
