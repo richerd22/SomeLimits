@@ -690,7 +690,8 @@ function recoverMissedAutoLifts(nodes, points, samples, totalLen, curve) {
   samples[SAMPLES].lift = samples[0].lift;
 }
 
-function stabilizeClosedFrame(tans, ups, worldUp, anchoredBank) {
+const MAX_FRAME_ROLL = Math.PI / 12; // radians per metre: half a roll takes 12 m
+function stabilizeClosedFrame(pos, tans, ups, worldUp, anchoredBank) {
   // A nearly vertical crossing can reverse the horizontal heading; keep
   // those intentional pitch inversions, not roll accumulated on a helix.
   const steep = tan => Math.abs(tan.y) > 0.96;
@@ -705,19 +706,25 @@ function stabilizeClosedFrame(tans, ups, worldUp, anchoredBank) {
     const flip = a.x * b.x + a.z * b.z < 0;
     bands.push({start, end: i, direction: flip ? Math.sign(tans[(anchor + start + 1) % SAMPLES].y) : 0});
   }
-  // Pair adjacent opposite poles, favoring sustained crossings over
-  // isolated reversals on a steep return or at a cusp.
+  /* Only climb-then-dive is an inversion: up past vertical, over the
+     top, down past vertical. A dive followed by a climb is a valley,
+     and nobody rides a valley upside down. Bands are in lap order from
+     an upright anchor, so these pairs can never overlap or wrap.
+     The top also has to be compact, like a loop: a long hill that merely
+     overhangs at both ends stays the right way up. */
   const poles = bands.filter(band => band.direction);
-  const pairs = poles.flatMap((a, i) => {
-    const b = poles[(i + 1) % poles.length];
-    return a.direction !== b.direction ? [{
-      a, b, strength: Math.min(a.end - a.start, b.end - b.start),
-      gap: (b.start - a.end + SAMPLES) % SAMPLES
-    }] : [];
-  }).sort((a, b) => b.strength - a.strength || a.gap - b.gap);
   const paired = new Set();
-  for (const {a, b} of pairs) {
-    if (paired.has(a) || paired.has(b)) continue;
+  for (let i = 0; i + 1 < poles.length; i++) {
+    const a = poles[i], b = poles[i + 1];
+    if (a.direction < 0 || b.direction > 0) continue;
+    let length = 0, crown = -Infinity;
+    for (let k = a.start + 1; k <= b.end; k++) {
+      const p = pos[(anchor + k) % SAMPLES];
+      length += p.distanceTo(pos[(anchor + k - 1) % SAMPLES]);
+      crown = Math.max(crown, p.y);
+    }
+    const foot = Math.max(pos[(anchor + a.start) % SAMPLES].y, pos[(anchor + b.end) % SAMPLES].y);
+    if (crown - foot < 0.2 * length) continue;
     paired.add(a); paired.add(b);
   }
   const signs = new Int8Array(SAMPLES);
@@ -730,28 +737,45 @@ function stabilizeClosedFrame(tans, ups, worldUp, anchoredBank) {
   signs.fill(sign, start);
   if (!anchoredBank && !signs.some((s, i) => s === 1 && ups[(anchor + i) % SAMPLES].y < -0.05)) return;
 
+  /* Work in roll angle relative to a frame carried along the rail, straight
+     across the lap seam: zero change means no roll at all. Upright track asks for a target roll;
+     a near-vertical band has no upright, so it blends between its ends. */
   const at = i => (anchor + i) % SAMPLES;
-  const upright = (tan, s) => worldUp.clone().addScaledVector(tan, -tan.y).normalize().multiplyScalar(s);
-  for (let i = 0; i < SAMPLES; i++) {
-    if (signs[i]) ups[at(i)] = upright(tans[at(i)], signs[i]);
+  const cross = new THREE.Vector3(), target = new THREE.Vector3(), q = new THREE.Quaternion();
+  const carried = [ups[anchor].clone()];
+  for (let i = 1; i <= SAMPLES; i++)
+    carried.push(carried[i - 1].clone().applyQuaternion(q.setFromUnitVectors(tans[at(i - 1)], tans[at(i)])).normalize());
+  const roll = new Float64Array(SAMPLES + 1);
+  const nearest = (angle, to) => angle + 2 * Math.PI * Math.round((to - angle) / (2 * Math.PI));
+  let last = 0;
+  for (let i = 0; i <= SAMPLES; i++) {
+    const s = signs[i % SAMPLES], up = carried[i], tan = tans[at(i)];
+    if (!s) continue;
+    target.copy(worldUp).addScaledVector(tan, -tan.y).multiplyScalar(s);
+    const angle = nearest(Math.atan2(cross.crossVectors(up, target).dot(tan), up.dot(target)), roll[last]);
+    for (let k = last + 1; k < i; k++) roll[k] = roll[last] + (angle - roll[last]) * (k - last) / (i - last);
+    roll[i] = angle;
+    last = i;
   }
-  const q = new THREE.Quaternion();
-  for (const {start, end} of bands) {
-    const tail = ups[at(end)];
-    let up = ups[at(start)];
-    for (let i = start + 1; i <= end; i++) {
-      q.setFromUnitVectors(tans[at(i - 1)], tans[at(i)]);
-      up = up.clone().applyQuaternion(q).normalize();
-      if (i < end) ups[at(i)] = up;
-    }
-    const tan = tans[at(end)];
-    const twist = Math.atan2(up.clone().cross(tail).dot(tan), up.dot(tail));
-    for (let i = start + 1; i < end; i++)
-      ups[at(i)].applyAxisAngle(tans[at(i)], twist * (i - start) / (end - start));
+  /* A kinked or overhanging point can demand half a roll inside a metre,
+     which rides as a flip. Cap the roll rate: the midpoint of the tightest
+     upper and lower bounds never exceeds it, and is exactly the target
+     wherever the target already behaves. Three laps make the seam circular. */
+  const wind = roll[SAMPLES] - roll[0], n = SAMPLES * 3;
+  const hi = new Float64Array(n), lo = new Float64Array(n), step = new Float64Array(SAMPLES);
+  for (let i = 0; i < SAMPLES; i++) step[i] = MAX_FRAME_ROLL * pos[at(i)].distanceTo(pos[at(i) + 1]);
+  for (let i = 0; i < n; i++) hi[i] = lo[i] = roll[i % SAMPLES] + wind * Math.floor(i / SAMPLES);
+  for (let i = 1; i < n; i++) {
+    hi[i] = Math.min(hi[i], hi[i - 1] + step[(i - 1) % SAMPLES]);
+    lo[i] = Math.max(lo[i], lo[i - 1] - step[(i - 1) % SAMPLES]);
   }
-  const s = signs[(SAMPLES - anchor) % SAMPLES];
-  ups[SAMPLES] = s ? upright(tans[SAMPLES], s) :
-    ups[0].clone().applyQuaternion(q.setFromUnitVectors(tans[0], tans[SAMPLES]));
+  for (let i = n - 2; i >= 0; i--) {
+    hi[i] = Math.min(hi[i], hi[i + 1] + step[i % SAMPLES]);
+    lo[i] = Math.max(lo[i], lo[i + 1] - step[i % SAMPLES]);
+  }
+  for (let i = 0; i < SAMPLES; i++)
+    ups[at(i)] = carried[i].applyAxisAngle(tans[at(i)], (hi[SAMPLES + i] + lo[SAMPLES + i]) / 2 - wind).normalize();
+  ups[SAMPLES] = ups[0].clone().applyQuaternion(q.setFromUnitVectors(tans[0], tans[SAMPLES]));
 }
 
 /* Build the sampled track: closed Catmull-Rom, parallel-transport
@@ -806,7 +830,7 @@ function computeTrack(nodes) {
   for (let i = 0; i <= SAMPLES; i++) {
     transported[i].applyAxisAngle(tans[i], seamTwist * (i / SAMPLES));
   }
-  stabilizeClosedFrame(tans, transported, worldUp, !!localBanks);
+  stabilizeClosedFrame(pos, tans, transported, worldUp, !!localBanks);
   const stIdx = Math.max(0, nodes.findIndex(n => n.station));
   const samples = [];
   let dist = 0;
